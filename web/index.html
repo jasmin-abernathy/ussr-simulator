@@ -9,8 +9,10 @@
   <title>Communist World Simulator</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-11-28-semantic-colors-4">
-  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-11-28-platform-copy-1"></script>
+  <link rel="alternate" hreflang="fr" href="./?lang=fr">
+  <link rel="alternate" hreflang="en" href="./?lang=en">
+  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-11-28-i18n-1">
+  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-11-28-i18n-1"></script>
 <script>
 /* Web playtest: disable the previous offline service worker and its caches.
    The game state is in localStorage and must never be touched here. */
@@ -35,15 +37,24 @@
 })();
 </script>
 <script>
-  if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('native-app');
+  if (document.documentElement.hasAttribute('data-native-app') || window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('native-app');
 </script>
 <style>
-  .native-app .web-only { display:none !important; }
+  .native-app .web-only, html[data-native-app] .web-only { display:none !important; }
+  .header-language { display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:0 6px; border:1px solid var(--line); color:var(--ink); font-weight:800; font-size:12px; text-decoration:none; border-radius:8px; }
+  .language-setting { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 16px; padding:12px; border:1px solid var(--line); border-radius:12px; }
+  .language-setting label { font-weight:700; }
+  .language-setting select { font:inherit; min-height:44px; padding:7px 10px; background:var(--paper,#f7f3eb); color:var(--ink); border:1px solid var(--line); border-radius:8px; min-width:116px; max-width:100%; }
+  .language-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:18px; }
+  .language-choices button { min-height:44px; }
+  .header-language:focus-visible, .language-setting select:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+  @media(max-width:370px) { .header-language { padding:0 4px; } .site-header .wordmark { gap:6px; min-width:0; flex-shrink:1; } .site-header .header-actions { gap:4px; flex-shrink:0; } .site-header .brand-name { font-size:15px; } }
+
   @media(max-width:700px) {
-    .native-app .site-header { padding:calc(6px + max(env(safe-area-inset-top, 0px), 32px)) 12px 6px; gap:8px; }
+    .native-app .site-header { padding:calc(2px + max(env(safe-area-inset-top, 0px), 32px)) 12px 2px; gap:8px; }
     .native-app .site-header .brand-mark { width:32px; height:38px; }
     .native-app .site-header .brand-mark img { width:24px; height:24px; }
-    .native-app .header-actions .icon-button { width:40px; height:40px; }
+    .native-app .header-actions .icon-button { width:44px; height:44px; }
   }
 </style>
 </head>
@@ -56,6 +67,7 @@
     </a>
     <p class="edition-label"><span class="edition-line"></span>JEU INDÉPENDANT</p>
     <div class="header-actions">
+      <a class="header-language web-only" data-language-link="short" href="./?lang=en" lang="en" aria-label="English" title="English">EN</a>
       <button class="icon-button" id="help-button" type="button" aria-label="Comment jouer" title="Comment jouer"><svg aria-hidden="true"><use href="./assets/symbols.svg#help"></use></svg></button>
       <button class="icon-button" id="settings-button" type="button" aria-label="Options de la partie" title="Options de la partie"><svg aria-hidden="true"><use href="./assets/symbols.svg#gear"></use></svg></button>
     </div>
@@ -314,7 +326,7 @@
     </aside>
   </main>
 
-  <footer class="game-footer"><span>COMMUNIST WORLD SIMULATOR</span><p>Un petit commencement. De grandes possibilités.</p><a href="https://github.com/jasmin-abernathy/ussr-simulator" target="_blank" rel="noopener noreferrer">Le projet</a><span class="web-only"> · <a href="https://www.advarp.org/jeux/communist-world-simulator/communist-world-simulator.apk" target="_blank" rel="noopener noreferrer">Télécharger l’APK Android</a></span></footer>
+  <footer class="game-footer"><span>COMMUNIST WORLD SIMULATOR</span><p>Un petit commencement. De grandes possibilités.</p><a href="https://github.com/jasmin-abernathy/ussr-simulator" target="_blank" rel="noopener noreferrer">Le projet</a> <span class="web-only">· <a data-language-link href="./?lang=en" lang="en">English</a></span><span class="web-only"> · <a href="https://www.advarp.org/jeux/communist-world-simulator/communist-world-simulator.apk" target="_blank" rel="noopener noreferrer">Télécharger l’APK Android</a></span></footer>
 
   <nav class="mobile-nav" aria-label="Navigation principale">
     <button class="is-active" type="button" data-screen="home" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg><span>Accueil</span></button>
@@ -323,6 +335,10 @@
     <button type="button" data-screen="world"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-3 3-4 6-4 9s1 6 4 9m0-18c3 3 4 6 4 9s-1 6-4 9"/></svg><span>Monde</span></button>
     <button type="button" data-screen="plan"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.5 2.8 6.1 6.7.8-4.9 4.6 1.3 6.5-5.9-3.3-5.9 3.3 1.3-6.5-4.9-4.6 6.7-.8z"/></svg><span>Plan</span></button>
   </nav>
+  <dialog id="language-dialog" class="game-dialog small-dialog" aria-labelledby="language-title">
+    <h2 id="language-title">Choisir la langue / Choose your language</h2>
+    <div class="language-choices"><button type="button" class="secondary-button" data-first-language="fr" lang="fr">Français</button><button type="button" class="secondary-button" data-first-language="en" lang="en">English</button></div>
+  </dialog>
   <dialog id="country-dialog" class="game-dialog country-dialog" aria-labelledby="country-title">
     <div class="dialog-heading"><p class="eyebrow">TON POINT DE DÉPART</p><span>🌍</span></div>
     <h2 id="country-title">Où commence l’aventure ?</h2>
@@ -346,6 +362,7 @@
   <dialog id="settings-dialog" class="game-dialog" aria-labelledby="settings-title">
     <div class="dialog-heading"><p class="eyebrow">TON COIN À TOI</p><button class="icon-button dialog-close" type="button" data-close-dialog aria-label="Fermer les options"><svg aria-hidden="true"><use href="./assets/symbols.svg#close"></use></svg></button></div>
     <h2 id="settings-title">Ta partie.</h2>
+    <div class="language-setting"><label for="game-language">Langue du jeu</label><select id="game-language" data-language-select><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></div>
     <p class="dialog-introduction">Ta progression est sauvegardée automatiquement sur cet appareil. Exporte ta partie pour la transférer ou la retrouver si tu effaces les données du jeu.</p>
     <div class="save-actions">
       <button id="export-save" class="secondary-button" type="button"><svg aria-hidden="true"><use href="./assets/symbols.svg#download"></use></svg>Exporter la sauvegarde</button>

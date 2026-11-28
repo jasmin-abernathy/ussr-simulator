@@ -1,4 +1,5 @@
-const APP_VERSION='2026-11-28-unified-investment-data-1';
+const APP_VERSION='2026-11-28-i18n-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-11-28-i18n-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-anthem-hidden-penalty-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
@@ -8,17 +9,20 @@ import {
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-11-28-anthem-hidden-penalty-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
+await initializeLanguage();
+const locale=language==='en'?'en-GB':'fr-FR';
 const SAVE_KEY = 'ussr-simulator:save:v1';
 const BACKUP_KEY = 'ussr-simulator:backup:v1';
 const WORLD_KEY = 'communist-world:world:v1';
 const $ = id => document.getElementById(id);
-const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
-const compact = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 2 });
-const integer = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const format = number => number > 0 && number < 0.01 ? '< 0,01' : Math.abs(number) >= 1000000 ? compact.format(number) : numbers.format(number);
+const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 });
+const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+const format = number => number > 0 && number < 0.01 ? (language==='en'?'< 0.01':'< 0,01') : Math.abs(number) >= 1000000 ? compact.format(number) : numbers.format(number);
 const money = number => `${format(number)} ₽`;
 const setText = (element, value) => {
-  if (element && element.textContent !== String(value)) element.textContent = String(value);
+  const translated=String(t(value));
+  if (element && element.textContent !== translated) element.textContent = translated;
 };
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -100,6 +104,8 @@ function save({ backup = false } = {}) {
   } catch { storageFailure(); }
 }
 
+bindLanguageControls(()=>save());
+
 function changed() {
   const reached=world.origin?celebrate(world,state.communism):[];
   if(reached.length)notify(reached[reached.length-1].message);
@@ -151,7 +157,7 @@ function refreshConversionTargets(select,sourceId){
    const activity=getActivity(state,id);
    const option=document.createElement('option');
    option.value=id;
-   option.textContent=activity.name;
+   option.textContent=t(activity.name);
    fragment.append(option);
  }
  select.replaceChildren(fragment);
@@ -164,7 +170,7 @@ function investmentMetric(label,id,extraClass='') {
   const box=document.createElement('span');
   box.className='activity-metric '+extraClass;
   const caption=document.createElement('small');
-  caption.textContent=label;
+  caption.textContent=t(label);
   const value=document.createElement('strong');
   value.id=id;
   box.append(caption,value);
@@ -174,7 +180,7 @@ function setInvestmentPurchase(button,label,cost) {
   if(!button)return;
   const heading=document.createElement('span');
   heading.className='activity-buy-label';
-  heading.textContent=label;
+  heading.textContent=t(label);
   const price=document.createElement('strong');
   price.className='activity-price';
   price.textContent=cost==null?'':money(cost);
@@ -245,6 +251,7 @@ function createActivityCards() {
     // This template contains only fixed application markup; imported save data
     // and display text are always assigned through textContent below.
     card.innerHTML = `<div class="activity-icon" aria-hidden="true"><svg class="activity-glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${glyphs[glyphFor(definition.id)]}</svg></div><div class="activity-copy"><h3 class="activity-title"></h3><p class="activity-description"></p><div class="activity-meta"><span class="activity-effects"></span><span class="activity-unlock"></span></div></div><div class="activity-purchase"><span class="activity-owned"></span><button class="buy-button" type="button"><span class="activity-buy-label"></span><strong class="activity-price"></strong></button><div class="activity-conversion" hidden><label class="conversion-label">Transformer en <select class="activity-conversion-target conversion-select" aria-label="Nouvelle activité"></select></label><button class="activity-convert-button" type="button">Transformer 1 commerce</button></div></div>`;
+    localizeTree(card);
     const refs = Object.fromEntries(['title', 'description', 'owned', 'effects', 'unlock', 'buy-label', 'price'].map(name => [name, card.querySelector(`.activity-${name}`)]));
     refs.button = card.querySelector('.buy-button');
     refs.conversionBox=card.querySelector('.activity-conversion');
@@ -306,12 +313,12 @@ function effectsText(effects) {
   if (effects.productionPercent) result.push(`+${format(effects.productionPercent)} % production`);
   if (effects.taxPercent) result.push(`+${format(effects.taxPercent)} % taxes`);
   if (effects.communism) result.push(`+${format(effects.communism)} communisme`);
-  return result.join(' · ');
+  return result.map(t).join(' · ');
 }
 
 function renderActivities() {
   const list=$('activity-list');
-  const normalize=value=>value.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'');
+  const normalize=value=>value.toLocaleLowerCase(language).normalize('NFD').replace(/\p{Diacritic}/gu,'');
   const specialOwned=id=>id==='import'?world.usImports||0:
     id==='bureaucracy'?state.bureaucracyOffices||0:
     id==='bilateral'?world.bilateral.length:
@@ -324,7 +331,7 @@ function renderActivities() {
   const eligible=[...list.children].filter(card=>{
     if(card.dataset.activityId){
       const item=getActivity(state,card.dataset.activityId);
-      return (!search||normalize(item.name+' '+item.description).includes(search))&&
+      return (!search||normalize(t(item.name)+' '+t(item.description)).includes(search))&&
         (filter==='all'||filter==='available'&&item.unlocked||filter==='owned'&&item.owned>0);
     }
     const id=card.dataset.investmentId;
@@ -341,7 +348,7 @@ function renderActivities() {
   for (const definition of ACTIVITIES) {
     const item = getActivity(state, definition.id);
     const refs = cards.get(item.id);
-    const matchesSearch = !search || `${item.name} ${item.description}`.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu, '').includes(search);
+    const matchesSearch = !search || `${t(item.name)} ${t(item.description)}`.toLocaleLowerCase(language).normalize('NFD').replace(/\p{Diacritic}/gu, '').includes(search);
     const matchesFilter = filter === 'all' || (filter === 'available' && item.unlocked) || (filter === 'owned' && item.owned > 0);
     refs.card.hidden = !matchesSearch || !matchesFilter || !showing.has(refs.card);
     if (refs.card.hidden) continue;
@@ -351,14 +358,14 @@ function renderActivities() {
     refs.card.classList.toggle('is-owned', item.owned > 0);
     refs.card.classList.toggle('can-afford', quote.ok);
     setText(refs.owned, `×${integer.format(item.owned)}`);
-    refs.owned.setAttribute('aria-label', `${integer.format(item.owned)} unité${item.owned > 1 ? 's' : ''} possédée${item.owned > 1 ? 's' : ''}`);
+    refs.owned.setAttribute('aria-label', t(`${integer.format(item.owned)} unité${item.owned > 1 ? 's' : ''} possédée${item.owned > 1 ? 's' : ''}`));
     const rate=activityBusinessRate(state,item.id);
     // Keep financial cards aligned even for non-commercial activities.
     {
       const metric=(label,value,extraClass='')=>{
         const span=document.createElement('span');
         span.className='activity-metric '+extraClass;
-        const caption=document.createElement('small');caption.textContent=label;
+        const caption=document.createElement('small');caption.textContent=t(label);
         const number=document.createElement('strong');number.textContent=value;
         span.append(caption,number);
         return span;
@@ -374,21 +381,21 @@ function renderActivities() {
         risk.className='activity-corruption';
         const corruption=CORRUPTION_PURCHASE[item.id];
         const perMinute=getActivityCorruptionRate(item.id);
-        risk.textContent=politicalPenalty
+        risk.textContent=t(politicalPenalty
           ? `⚠ À l’achat : −${format(politicalPenalty)} communisme · +${format(corruption)} corruption. Ensuite +${format(perMinute)} corruption/min.`
-          : `⚠ Corruption : +${format(corruption)} à l’achat, puis +${format(perMinute)}/min.`;
+          : `⚠ Corruption : +${format(corruption)} à l’achat, puis +${format(perMinute)}/min.`);
         refs.effects.append(risk);
       }
       if(item.effects.communism&&!politicalPenalty){
         const communism=document.createElement('span');
         communism.className='activity-communism';
-        communism.textContent=`+${format(item.effects.communism)} communisme à l’achat · progression lente et continue`;
+        communism.textContent=t(`+${format(item.effects.communism)} communisme à l’achat · progression lente et continue`);
         refs.effects.append(communism);
       }
       if(item.id==='posters'&&(state.propagandaAgencies||0)>0){
         const legacy=document.createElement('span');
         legacy.className='activity-legacy-note';
-        legacy.textContent=`Anciennes agences de propagande : ×${integer.format(state.propagandaAgencies)} · effets conservés dans ta sauvegarde`;
+        legacy.textContent=t(`Anciennes agences de propagande : ×${integer.format(state.propagandaAgencies)} · effets conservés dans ta sauvegarde`);
         refs.effects.append(legacy);
       }
       if(!rate){
@@ -406,7 +413,7 @@ function renderActivities() {
       const safeguard=document.createElement('span');
       safeguard.className='activity-cooperative-effect';
       const effectiveCount=Math.min(item.owned,cooperative.maxUnits);
-      safeguard.textContent=`🛡️ −${format(cooperative.perUnit*100)} % de corruption nouvelle par établissement · protection actuelle : ${format(effectiveCount*cooperative.perUnit*100)} % (jusqu'à ${cooperative.maxUnits} établissements)`;
+      safeguard.textContent=t(`🛡️ −${format(cooperative.perUnit*100)} % de corruption nouvelle par établissement · protection actuelle : ${format(effectiveCount*cooperative.perUnit*100)} % (jusqu'à ${cooperative.maxUnits} établissements)`);
       refs.effects.append(safeguard);
     }
     refs.unlock.hidden = item.unlocked;
@@ -427,8 +434,8 @@ function renderActivities() {
     setText(refs['buy-label'], !item.unlocked ? 'Verrouillé' : item.owned >= RULES.maxOwned ? 'Maximum atteint' : `Acheter${quote.quantity > 1 ? ` ×${integer.format(quote.quantity)}` : ''}`);
     const cost = quote.ok ? quote.cost : item.cost;
     setText(refs.price, money(cost));
-    refs.button.setAttribute('aria-label', !item.unlocked ? `${item.name} : déblocage à ${format(item.unlock)} de communisme` : `Acheter ${quote.quantity || 1} ${item.name}, ${format(cost)} roubles`);
-    refs.button.title = !item.unlocked ? `Il manque ${format(item.unlock - state.communism)} points de communisme.` : !quote.ok ? 'Produis davantage de roubles pour cet achat.' : 'Les achats par lot utilisent le budget disponible.';
+    refs.button.setAttribute('aria-label', t(!item.unlocked ? `${item.name} : déblocage à ${format(item.unlock)} de communisme` : `Acheter ${quote.quantity || 1} ${item.name}, ${format(cost)} roubles`));
+    refs.button.title = t(!item.unlocked ? `Il manque ${format(item.unlock - state.communism)} points de communisme.` : !quote.ok ? 'Produis davantage de roubles pour cet achat.' : 'Les achats par lot utilisent le budget disponible.');
   }
   if ($('activity-empty')) $('activity-empty').hidden = eligible.length > 0;
   setText($('activity-count'),`${eligible.length} achats · page ${activityPage+1}/${pages}`);
@@ -459,7 +466,7 @@ function renderGoals() {
     setText(item.querySelector('.goal-count'), goal.complete ? 'Accompli' : `${format(Math.min(goal.current, goal.target))} / ${format(goal.target)}`);
     const progress = item.querySelector('progress');
     progress.value = goal.progress;
-    progress.setAttribute('aria-label', goal.title);
+    progress.setAttribute('aria-label', t(goal.title));
   }
 }
 
@@ -476,7 +483,7 @@ function render() {
   $('anthem-button')?.classList.toggle('has-scaled-reward',anthemReward>2);
   setText($('anthem-status'),`+${format(anthemReward)} points communisme`);
   $('anthem-button')?.setAttribute('aria-label',
-    `Écouter L’Internationale · +${format(anthemReward)} points de communisme à la fin`);
+    t(`Écouter L’Internationale · +${format(anthemReward)} points de communisme à la fin`));
   $('produce-button').disabled = !canWrite;
   for (const id of ['import-save', 'reset-open', 'reset-confirm']) { if ($(id)) $(id).disabled = !canWrite; }
   setText($('balance'), format(stats.cash));
@@ -679,9 +686,9 @@ $('produce-button').addEventListener('click', event => {
   }
   // One concise announcement per second avoids flooding screen readers.
   if (Date.now() - lastAnnouncement > 1000) {
-    $('produce-button').setAttribute('aria-label', anthemPlaying
+    $('produce-button').setAttribute('aria-label', t(anthemPlaying
       ? `Pousser la production : ${numbers.format(result.earned)} roubles gagnés`
-      : `Pousser la production : ${numbers.format(result.earned)} roubles gagnés, ${numbers.format(result.communismLost)} communisme perdu`);
+      : `Pousser la production : ${numbers.format(result.earned)} roubles gagnés, ${numbers.format(result.communismLost)} communisme perdu`));
     lastAnnouncement = Date.now();
   }
 });
@@ -698,7 +705,7 @@ for (const button of document.querySelectorAll('[data-filter]')) {
   });
 }
 $('activity-search')?.addEventListener('input', event => {
-  search = event.currentTarget.value.trim().toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  search = event.currentTarget.value.trim().toLocaleLowerCase(language).normalize('NFD').replace(/\p{Diacritic}/gu, '');
   activityPage=0;
   renderActivities();
 });
@@ -880,11 +887,11 @@ function showSessionWarning(){
    warning.className='storage-warning game-session-warning';
    warning.setAttribute('role','status');
    const message=document.createElement('p');
-   message.textContent='Une autre page garde la main sur cette partie. Tu peux reprendre les achats ici sans effacer ta sauvegarde.';
+   message.textContent=t('Une autre page garde la main sur cette partie. Tu peux reprendre les achats ici sans effacer ta sauvegarde.');
    const button=document.createElement('button');
    button.id='takeover-session';
    button.type='button';
-   button.textContent='Reprendre la partie sur cet onglet';
+   button.textContent=t('Reprendre la partie sur cet onglet');
    button.addEventListener('click',()=>{
      sessionChannel?.postMessage({type:'release-request'});
      acquireSession(true);
@@ -961,7 +968,7 @@ function refreshBilateralSelector(){
     for(const c of choices){
       const option=document.createElement('option');
       option.value=c.id;
-      option.textContent=c.name+(world.bilateral.includes(c.id)?' · accord actif':'');
+      option.textContent=t(c.name+(world.bilateral.includes(c.id)?' · accord actif':''));
       frag.append(option);
     }
     select.replaceChildren(frag);
@@ -1076,14 +1083,14 @@ if (anthemAudio && anthemButton) {
     const playing = !anthemAudio.paused && !anthemAudio.ended;
     anthemButton.setAttribute('aria-pressed', String(playing));
     anthemButton.classList.toggle('is-playing', playing);
-    document.getElementById('anthem-label').textContent = playing
-      ? 'Mettre en pause L’Internationale' : 'Écouter L’Internationale';
+    document.getElementById('anthem-label').textContent = t(playing
+      ? 'Mettre en pause L’Internationale' : 'Écouter L’Internationale');
     document.getElementById('anthem-control-symbol').textContent = playing ? 'Ⅱ' : '▶';
     const currentBonus=getAnthemReward(state);
-    document.getElementById('anthem-status').textContent = `+${format(currentBonus)} points communisme`;
+    document.getElementById('anthem-status').textContent = t(`+${format(currentBonus)} points communisme`);
     anthemButton.classList.toggle('has-scaled-reward',currentBonus>2);
     anthemButton.setAttribute('aria-label',
-      `${playing?'Mettre en pause':'Écouter'} L’Internationale · +${format(currentBonus)} points de communisme à la fin`);
+      t(`${playing?'Mettre en pause':'Écouter'} L’Internationale · +${format(currentBonus)} points de communisme à la fin`));
     updateMediaSession();
   }
 
@@ -1169,9 +1176,9 @@ if (anthemAudio && anthemButton) {
   if (mediaSession && 'MediaMetadata' in window) {
     try {
       mediaSession.metadata = new MediaMetadata({
-        title: 'L’Internationale',
-        artist: 'L’Internationale — chant français',
-        album: 'Version française · Wikimedia Commons (CC0)',
+        title: t('L’Internationale'),
+        artist: t('L’Internationale — chant français'),
+        album: t('Version française · Wikimedia Commons (CC0)'),
         artwork: [
           { src: new URL('./assets/anthem-world.png', location.href).href, sizes: '96x96', type: 'image/png' },
         ],
@@ -1205,7 +1212,7 @@ function setScreen(screen) {
 for(const b of document.querySelectorAll('[data-screen]'))b.addEventListener('click',()=>setScreen(b.dataset.screen));
 setScreen('home');
 const choice=document.getElementById('country-choice');
-for(const c of START_COUNTRIES){const option=document.createElement('option');option.value=c.id;option.textContent=c.name;choice.append(option);}
+for(const c of START_COUNTRIES){const option=document.createElement('option');option.value=c.id;option.textContent=t(c.name);choice.append(option);}
 function showCountryDialog(){if(!world.origin)openDialog('country-dialog');}
 document.getElementById('country-confirm')?.addEventListener('click',()=>{
   if(!canWrite)return;
@@ -1260,7 +1267,7 @@ function renderWorld(){
   const more=$('world-more');
   if(more){
     more.hidden=!showLimited||remaining===0;
-    more.textContent=`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`;
+    more.textContent=t(`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`);
   }
   const signature=JSON.stringify([world.origin,world.partners,world.bilateral,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,'origin-first-cost-v2',stats.stage,worldDisplayLimit]);
   if(target.dataset.signature===signature)return;
@@ -1270,21 +1277,21 @@ function renderWorld(){
     const card=document.createElement('article');card.className='country-card';
     if(item.home)card.classList.add('is-home');if(item.joined)card.classList.add('is-partner');
     const heading=document.createElement('div'),name=document.createElement('strong'),region=document.createElement('small');
-    name.textContent=item.name;region.textContent=item.region;heading.append(name,region);
+    name.textContent=t(item.name);region.textContent=t(item.region);heading.append(name,region);
     const status=document.createElement('p');status.className='country-status';
-    status.textContent=item.home?'Pays de départ':item.joined?'Coopération active':item.id===USA_COUNTRY_ID?`Objectif final · ${format(item.threshold)} communisme`:`Vague ${item.stage} · ${format(item.threshold)} communisme`;
+    status.textContent=t(item.home?'Pays de départ':item.joined?'Coopération active':item.id===USA_COUNTRY_ID?`Objectif final · ${format(item.threshold)} communisme`:`Vague ${item.stage} · ${format(item.threshold)} communisme`);
     const confidence=document.createElement('p');
     confidence.className='country-confidence'+(item.confidenceOk?'':' is-low');
-    confidence.textContent=`Confiance : ${format(item.confidence*100)} % · minimum 85 %`;
+    confidence.textContent=t(`Confiance : ${format(item.confidence*100)} % · minimum 85 %`);
     const context=document.createElement('p');
     context.className='country-context';
-    context.textContent=item.politicalContext;
+    context.textContent=t(item.politicalContext);
     const funding=document.createElement('p');
     funding.className='country-funding';
-    funding.textContent=item.home||item.joined?'':`Investissement : ${money(item.cost)}`;
-    const bonus=document.createElement('p');bonus.className='country-bonus';bonus.textContent=`+${format(item.productionBonus)} production · +${format(item.taxesBonus)} taxes · +${format(item.communismBonus)} communisme`;
+    funding.textContent=t(item.home||item.joined?'':`Investissement : ${money(item.cost)}`);
+    const bonus=document.createElement('p');bonus.className='country-bonus';bonus.textContent=t(`+${format(item.productionBonus)} production · +${format(item.taxesBonus)} taxes · +${format(item.communismBonus)} communisme`);
     const button=document.createElement('button');button.type='button';button.className='country-action';button.disabled=!canWrite||!item.available;
-    button.textContent=item.home?'Point de départ':item.joined?'Partenaire ✓':state.communism<item.threshold?'À débloquer':!item.confidenceOk?'Corruption trop élevée':state.cash<item.cost?'Financement insuffisant':`Coopérer · ${money(item.cost)}`;
+    button.textContent=t(item.home?'Point de départ':item.joined?'Partenaire ✓':state.communism<item.threshold?'À débloquer':!item.confidenceOk?'Corruption trop élevée':state.cash<item.cost?'Financement insuffisant':`Coopérer · ${money(item.cost)}`);
     button.addEventListener('click',()=>{
       if(!canWrite)return;advance(state);const previousStage=getWorldStage(world);const result=cooperate(world,state,item.id);
       if(!result.ok){renderWorld();return;}

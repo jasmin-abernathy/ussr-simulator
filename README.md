@@ -102,3 +102,7 @@ Consulter [le guide Android](docs/ANDROID.md) pour les prérequis, la compilatio
 - Le nom final, les graphismes et les droits des médias devront être vérifiés avant une éventuelle distribution commerciale.
 
 Les indicateurs politiques, les coûts et les mécanismes de coopération appartiennent à une **simulation ludique** : ils ne représentent pas des données économiques ou géopolitiques réelles.
+
+## Langues / Languages
+
+Interface intégrale disponible en français et en anglais. Le site conserve la langue choisie et permet de partager la version anglaise avec `?lang=en` (française avec `?lang=fr`). Sur Android, le français et l’anglais sont sélectionnés automatiquement d’après la langue du téléphone au premier lancement ; pour toute autre langue, un écran propose les deux choix. Le menu Options permet de modifier ce choix à tout moment. La partie sauvegardée est indépendante de la langue.
