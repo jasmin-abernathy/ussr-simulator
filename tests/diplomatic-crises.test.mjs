@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, hydrateState, exportState, advance, corruptionGrossPerMinute } from '../web/runtime-anthem-v15/engine.js';
-import { advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis } from '../web/runtime-anthem-v15/diplomacy.js';
+import {
+  createState, hydrateState, exportState, advance, corruptionGrossPerMinute,
+  advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
+} from '../web/runtime-anthem-v15/engine.js';
 import { chooseCountry, cooperate, COUNTRIES, createWorld, getWorldStats, USA_COUNTRY_ID } from '../web/runtime-anthem-v15/world.js';
 import { translate } from '../web/runtime-anthem-v15/i18n.js';
 import { EN } from '../web/runtime-anthem-v15/translations-en.js';
