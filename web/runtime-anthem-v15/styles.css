@@ -3548,6 +3548,60 @@ button[data-screen].needs-attention::after {
 }
 
 .home-shortcuts button.needs-attention::after { right: max(2px, calc(50% - 25px)); }
+
+/* Keep the Android status and navigation icons legible as the game scrolls. */
+.native-app {
+  --status-bar-background: var(--paper);
+  --navigation-bar-background: var(--surface);
+}
+.native-app body::before,
+.native-app body::after {
+  content: "";
+  position: fixed;
+  inset-inline: 0;
+  z-index: 25;
+  pointer-events: none;
+}
+.native-app body::before {
+  top: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--status-bar-background);
+}
+.native-app body::after {
+  bottom: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  background: var(--navigation-bar-background);
+}
+@media (min-width: 701px) {
+  .native-app .site-header { padding-top: max(22px, calc(8px + env(safe-area-inset-top, 0px))); }
+  .native-app body { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+@media (prefers-color-scheme: dark) {
+  .native-app {
+    --status-bar-background: #292721;
+    --navigation-bar-background: var(--status-bar-background);
+  }
+  .native-app .site-header {
+    --ink: #f2eee7;
+    --muted: #d3c8b9;
+    --line: #6b6258;
+    --surface: #433c34;
+    background: var(--status-bar-background);
+    color: var(--ink);
+  }
+  .native-app .mobile-nav {
+    background: var(--navigation-bar-background);
+    border-color: #6b6258;
+  }
+  .native-app .mobile-nav button { color: #e2d9cc; }
+  .native-app .mobile-nav button[aria-current="page"] {
+    background: #59332d;
+    border-color: #8c5c53;
+    color: #ffd8cb;
+  }
+  .native-app .mobile-nav button:focus-visible { outline-color: #ffd8cb; }
+}
+
 .game-session-warning p{margin:0 0 11px;font-size:13px;font-weight:650;line-height:1.45}
 .game-session-warning button{
   display:block;width:100%;min-height:48px;

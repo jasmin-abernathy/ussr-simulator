@@ -55,6 +55,10 @@ jobs:
           node -e 'const fs=require("fs");const p="web/index.html";let s=fs.readFileSync(p,"utf8");if(!s.includes("<html lang=\"fr\">"))throw Error("Native HTML marker anchor missing");s=s.replace("<html lang=\"fr\">","<html lang=\"fr\" data-native-app=\"true\" class=\"native-app\">");fs.writeFileSync(p,s)'
       - name: Create native Android project
         run: npx cap add android
+      - name: Apply Android theme changes when they occur
+        run: |
+          # Recreate the activity with updated DayNight resources and system bar styles.
+          sed -i '/android:configChanges=/s/|uiMode|/|/' android/app/src/main/AndroidManifest.xml
       - name: Set launcher icon from website favicon
         run: |
           set -euo pipefail
