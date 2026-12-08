@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-11-28-i18n-1';
+import { EN } from './translations-en.js?v=2026-12-08-five-year-plan-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",

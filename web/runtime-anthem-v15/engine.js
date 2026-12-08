@@ -162,7 +162,7 @@ export function hydrateState(raw, now = Date.now()) {
   }
   const plan = record(raw.plan) ? raw.plan : {};
   state.plan.completed = readNumber(plan.completed, 0, RULES.maxOwned, true);
-  if (state.communism >= RULES.planUnlock && ['running', 'ready'].includes(plan.status)) {
+  if (['running', 'ready'].includes(plan.status)) {
     state.plan.status = plan.status;
     state.plan.durationMs = Math.max(RULES.minimumPlanDurationMs,
       readNumber(plan.durationMs, RULES.planDurationMs, RULES.planDurationMs));
@@ -468,7 +468,7 @@ export function getStats(state) {
     productionInflation: inflation(state.productionSteps, RULES.productionInflationStep),
     taxInflation: inflation(state.taxSteps, RULES.taxInflationStep),
     canReduceInflation: state.taxSteps >= RULES.taxInflationStep || ((state.corruption||0)>=1&&(!state.worldEconomyEnabled||(state.publicBudget||0)>=15)),
-    plan: { unlocked: state.communism >= RULES.planUnlock, status: state.plan.status,
+    plan: { unlocked: state.plan.status !== 'idle' || state.communism >= RULES.planUnlock, status: state.plan.status,
       remainingMs: state.plan.remainingMs,
       durationMs: state.plan.status === 'idle' ? planDuration(state) : state.plan.durationMs,
       nextDurationMs: planDuration(state),

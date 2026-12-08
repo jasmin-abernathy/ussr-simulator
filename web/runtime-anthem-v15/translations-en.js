@@ -238,7 +238,7 @@ export const EN = Object.freeze({
   "Investis dans des activités.": "Invest in businesses.",
   "Elles améliorent ta production, tes recettes automatiques et ton indice de communisme. Cet indice débloque la suite.": "They improve your production, automatic income and communism score. That score unlocks further progress.",
   "Prépare ton grand chantier.": "Prepare your great undertaking.",
-  "À 10 000 points, le plan quinquennal devient accessible. Lance-le, puis récupère sa récompense une fois terminé.": "At 10,000 points, the five-year plan becomes available. Start it, then claim your reward when it finishes.",
+  "Il faut 10 000 points de communisme pour lancer chaque plan quinquennal. Une fois lancé, il avance même si tu fermes le jeu ou si ton score baisse. Récupère sa récompense à la fin.": "You need 10,000 communism points to launch each five-year plan. Once started, it progresses even if you close the game or your score drops. Claim your reward when it finishes.",
   "Tes recettes continuent pendant ton absence, dans la limite de 8 heures.": "Your income continues while you're away, up to 8 hours.",
   "Pour installer le jeu, utilise le menu de ton navigateur ou « Partager » puis « Sur l’écran d’accueil » sur iPhone.": "To install the game, use your browser menu, or Share and Add to Home Screen on iPhone.",
   "Ta partie se sauvegarde sur cet appareil. Exporte-la dans les options pour la conserver ou la transférer.": "Your game is saved on this device. Export it in settings to keep or transfer it.",

@@ -124,10 +124,12 @@ Une tentative sans inflation fiscale ne rapporte rien.
 
 ## Plan quinquennal
 
-Le plan se débloque à **10 000 points de communisme**. Sa durée initiale est de
-**quatre heures** et son premier versement vaut **5 000 000 de roubles**. Un seul
-plan peut être en cours ou en attente d’encaissement. Après chaque encaissement,
-le montant du prochain plan augmente de **20 %**.
+Chaque lancement exige **10 000 points de communisme**. Une baisse du score après
+le lancement laisse le compte à rebours et l’encaissement accessibles, y compris
+après rechargement. Sa durée initiale est de **quatre heures** et son premier
+versement vaut **5 000 000 de roubles**. Un seul plan peut être en cours ou en
+attente d’encaissement. Après chaque encaissement, le montant du prochain plan
+augmente de **20 %**.
 
 Le port demande un encaissement explicite lorsque le plan est prêt. Dans le C#,
 le versement automatique intervenait au passage suivant après un compteur arrivé
