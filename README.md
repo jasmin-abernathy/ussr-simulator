@@ -38,6 +38,8 @@ Ces trois indicateurs sont affichés **même en l'absence de chiffre d'affaires 
 - Déblocage progressif selon la vague, les seuils de communisme, le financement nécessaire et un minimum de **85 % de confiance**.
 - Les États-Unis constituent le dernier objectif de coopération.
 
+Des crises diplomatiques peuvent survenir dans l’onglet **Monde** à partir de la première alliance. Le tirage évolue avec le nombre de partenaires et continue après la victoire mondiale. Une crise augmente la corruption brute jusqu’à sa résolution. Pour la résoudre, atteins tous les niveaux d’activités et d’institutions indiqués sur sa fiche. Le jeu sauvegarde la crise active et la date du prochain tirage.
+
 Les seuils politiques sont des paramètres **fictionnels d'équilibrage du jeu**, et non des mesures d'opinion ou des prédictions. Voir [la méthodologie](docs/political-difficulty.md).
 
 ### Musique des camarades

@@ -1,11 +1,12 @@
-const APP_VERSION='2026-12-08-five-year-plan-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-five-year-plan-1';
+const APP_VERSION='2026-12-08-diplomacy-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-diplomacy-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-anthem-hidden-penalty-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityCorruptionRate, CORRUPTION_PURCHASE, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, COMMUNISM_PURCHASE_PENALTY, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
-} from './engine.js?v=2026-12-08-five-year-plan-1';
+} from './engine.js?v=2026-12-08-diplomacy-1';
+import { advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis } from './diplomacy.js?v=2026-12-08-diplomacy-1';
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-11-28-anthem-hidden-penalty-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
@@ -42,6 +43,7 @@ let worldFilter='all';
 let worldDisplayLimit=30;
 let lastWorldDisplayStage=0;
 let selectedBilateralCountry='';
+let diplomaticRequirementsKey = '';
 let toastTimeout;
 let installPrompt;
 let dirty = false;
@@ -109,6 +111,7 @@ bindLanguageControls(()=>save());
 function changed() {
   const reached=world.origin?celebrate(world,state.communism):[];
   if(reached.length)notify(reached[reached.length-1].message);
+  updateDiplomacy();
   dirty = true;
   render();
   save();
@@ -831,14 +834,16 @@ setInterval(() => {
   if (document.hidden || !canWrite) return;
   const result = advance(state);
   if (result.elapsedMs > 0) dirty = true;
-  render();
   if(result.publicNeedsCreated)notify('Un nouveau besoin de services publics apparaît : consulte la caisse.');
+  updateDiplomacy();
+  render();
 }, 500);
 setInterval(() => { if (!document.hidden && dirty) save(); }, 2500);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) save();
   else if (canWrite) {
     const result = advance(state);
+    updateDiplomacy();
     render();
     showOffline(result);
     save();
@@ -920,7 +925,7 @@ function acquireSession(force=false){
  if(sessionRequested)return;
  sessionRequested=true;
  if(!('locks' in navigator)){
-   canWrite=true;sessionRequested=false;render();showOffline(getStats(state).offline);save();return;
+   canWrite=true;sessionRequested=false;updateDiplomacy();render();showOffline(getStats(state).offline);save();return;
  }
  if(!canWrite)showSessionWarning();
  const options=force?{steal:true}:{ifAvailable:true};
@@ -938,6 +943,7 @@ function acquireSession(force=false){
    }catch{storageFailure();}
    canWrite=true;
    const warning=$('other-tab-warning');if(warning)warning.hidden=true;
+   updateDiplomacy();
    render();
    showOffline(getStats(state).offline);
    save();
@@ -949,6 +955,7 @@ function acquireSession(force=false){
    sessionRequested=false;
    canWrite=true;
    const warning=$('other-tab-warning');if(warning)warning.hidden=true;
+   updateDiplomacy();
    render();
    save();
  });
@@ -1228,8 +1235,62 @@ document.getElementById('country-confirm')?.addEventListener('click',()=>{
 });
 document.getElementById('world-filter')?.addEventListener('change',e=>{worldFilter=e.currentTarget.value;worldDisplayLimit=30;renderWorld();});
 document.getElementById('world-more')?.addEventListener('click',()=>{worldDisplayLimit+=30;renderWorld();});
+
+function updateDiplomacy() {
+  if (!canWrite) return;
+  const partners = world.partners.length;
+  if (advanceDiplomacy(state, partners, partners === COUNTRIES.length - 1)) {
+    dirty = true;
+    notify('Une crise diplomatique est en cours. Consulte l’onglet Monde.');
+  }
+}
+
+function renderDiplomacy() {
+  const card = $('diplomatic-crisis');
+  const crisis = getDiplomaticCrisis(state);
+  card.hidden = !crisis;
+  const tab = document.querySelector('.mobile-nav [data-screen="world"]');
+  tab?.classList.toggle('has-diplomatic-crisis', Boolean(crisis));
+  if (crisis) tab?.setAttribute('aria-label', t('Monde · crise diplomatique en cours'));
+  else tab?.removeAttribute('aria-label');
+  if (!crisis) return;
+
+  setText($('diplomatic-crisis-title'), crisis.name);
+  setText($('diplomatic-crisis-description'), crisis.description);
+  setText($('diplomatic-crisis-pressure'), `+${format(crisis.corruptionPerMinute)}`);
+  const resolveButton = $('diplomatic-crisis-resolve');
+  resolveButton.disabled = !canWrite || !crisis.ready;
+  setText(resolveButton, crisis.ready ? 'Résoudre la crise' : 'Niveaux requis incomplets');
+
+  const key = JSON.stringify([crisis.id, ...crisis.requirements.map(item => item.current)]);
+  if (key === diplomaticRequirementsKey) return;
+  diplomaticRequirementsKey = key;
+  const list = $('diplomatic-crisis-requirements');
+  list.replaceChildren(...crisis.requirements.map(({ name, current, level }) => {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    const progress = document.createElement('strong');
+    setText(label, name);
+    progress.textContent = `${integer.format(current)} / ${integer.format(level)}`;
+    row.classList.toggle('is-ready', current >= level);
+    row.append(label, progress);
+    return row;
+  }));
+}
+
+$('diplomatic-crisis-resolve')?.addEventListener('click', () => {
+  if (!canWrite) return;
+  const now = Date.now();
+  advance(state, now);
+  if (resolveDiplomaticCrisis(state, now)) {
+    changed();
+    notify('Crise diplomatique résolue.');
+  }
+});
+
 function renderWorld(){
   const target=document.getElementById('world-list');if(!target)return;
+  renderDiplomacy();
   const stats=getWorldStats(world);
   setText(document.getElementById('world-origin'),stats.origin?.name||'À choisir');
   setText(document.getElementById('world-partners'),stats.partners);
@@ -1273,7 +1334,7 @@ function renderWorld(){
     more.hidden=!showLimited||remaining===0;
     more.textContent=t(`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`);
   }
-  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,'origin-first-cost-v2',stats.stage,worldDisplayLimit]);
+  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,'origin-first-cost-v2',stats.stage,worldDisplayLimit,canWrite]);
   if(target.dataset.signature===signature)return;
   target.dataset.signature=signature;
   const frag=document.createDocumentFragment();

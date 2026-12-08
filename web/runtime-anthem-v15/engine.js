@@ -1,4 +1,5 @@
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-cooperative-integrity-1';
+import { hydrateDiplomacy, diplomaticCorruptionPerMinute } from './diplomacy.js?v=2026-12-08-diplomacy-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -44,6 +45,7 @@ export function createState(now = Date.now()) {
     productionSteps: 0, taxSteps: 0,
     lastUpdate: time(now), tickRemainderMs: 0,
     plan: { status: 'idle', remainingMs: 0, durationMs: 0, completed: 0 },
+    diplomacy: hydrateDiplomacy(),
     offline: emptyOffline(), recovered: false,
   };
 }
@@ -171,6 +173,7 @@ export function hydrateState(raw, now = Date.now()) {
   } else if (plan.status !== 'idle') {
     state.recovered = true;
   }
+  state.diplomacy = hydrateDiplomacy(raw.diplomacy);
   const result = advance(state, now);
   state.offline = { elapsedMs: result.elapsedMs, creditedMs: result.creditedMs, earned: result.earned, capped: result.capped };
   return state;
@@ -244,7 +247,7 @@ export const corruptionGrossPerMinute = state =>
   (state.propagandaAgencies||0)*.12+
   (state.worldEconomyEnabled?(state.mobilizationHouses||0)*.18+(state.ideologyInstitutes||0)*.42:0)+
   (state.bilateralAgreements||0)*.10+
-  (state.worldEconomyEnabled?(state.publicNeedsPending||0)*.06:0);
+  (state.worldEconomyEnabled?(state.publicNeedsPending||0)*.06+diplomaticCorruptionPerMinute(state):0);
 /** Institutional oversight reduces incoming corruption but never erases an
  * existing stock for free. Each investment has a visible incremental benefit,
  * even at the highest level, and the total passive rate stays positive.

@@ -3437,6 +3437,76 @@ conic-gradient(#17bd2a 0% var(--anthem-progress),#090909 var(--anthem-progress) 
   pointer-events:auto!important;
 }
 .game-session-warning[hidden]{display:none!important}
+
+.diplomatic-crisis {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #d5a28f;
+  border-left: 4px solid var(--red);
+  border-radius: 12px;
+  background: #fcf0e9;
+}
+
+.diplomatic-crisis h3,
+.diplomatic-crisis h4,
+.diplomatic-crisis p {
+  margin: 0;
+}
+
+.diplomatic-crisis-type,
+.diplomatic-crisis-pressure strong {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.diplomatic-crisis-requirements {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diplomatic-crisis-requirements li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #fffaf5;
+}
+
+.diplomatic-crisis-requirements strong {
+  flex-shrink: 0;
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+
+.diplomatic-crisis-requirements .is-ready strong {
+  color: #23692c;
+}
+
+.diplomatic-crisis .primary-button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.mobile-nav button.has-diplomatic-crisis {
+  position: relative;
+}
+
+.mobile-nav button.has-diplomatic-crisis::after {
+  position: absolute;
+  top: 5px;
+  right: max(4px, calc(50% - 19px));
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  content: '';
+}
 .game-session-warning p{margin:0 0 11px;font-size:13px;font-weight:650;line-height:1.45}
 .game-session-warning button{
   display:block;width:100%;min-height:48px;

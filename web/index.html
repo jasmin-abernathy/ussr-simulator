@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="alternate" hreflang="fr" href="./?lang=fr">
   <link rel="alternate" hreflang="en" href="./?lang=en">
-  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-11-28-i18n-1">
-  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-12-08-five-year-plan-1"></script>
+  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-08-diplomacy-1">
+  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-12-08-diplomacy-1"></script>
 <script>
 /* Web playtest: disable the previous offline service worker and its caches.
    The game state is in localStorage and must never be touched here. */
@@ -285,7 +285,17 @@
       <section class="world-stage-banner" aria-live="polite">
         <strong id="world-stage-title">Vague 1 sur 7 · 30 pays</strong>
         <p id="world-stage-description">Commence par les voisins géographiques du pays choisi. Chaque vague terminée débloque la suivante.</p>
-      </section><p id="milestone-message" class="world-milestone" role="status">Une autre économie est possible. Construis les premiers liens !</p>
+      </section>
+      <section class="diplomatic-crisis" id="diplomatic-crisis" aria-labelledby="diplomatic-crisis-title" hidden>
+        <p class="diplomatic-crisis-type">Crise diplomatique</p>
+        <h3 id="diplomatic-crisis-title"></h3>
+        <p id="diplomatic-crisis-description"></p>
+        <p class="diplomatic-crisis-pressure"><span>Corruption brute par minute</span> <strong id="diplomatic-crisis-pressure"></strong></p>
+        <h4>Niveaux requis</h4>
+        <ul id="diplomatic-crisis-requirements" class="diplomatic-crisis-requirements"></ul>
+        <button id="diplomatic-crisis-resolve" class="primary-button" type="button" disabled>Résoudre la crise</button>
+      </section>
+      <p id="milestone-message" class="world-milestone" role="status">Une autre économie est possible. Construis les premiers liens !</p>
       <div class="world-toolbar"><label for="world-filter">Région</label><select id="world-filter"><option value="all">Toutes</option><option>Europe</option><option>Amérique du Nord</option><option>Amérique du Sud</option><option>Afrique</option><option>Europe et Asie</option><option>Asie</option><option>Océanie</option></select></div>
       <p class="world-balance-note">Les vagues se débloquent selon la proximité du pays de départ ; les pays accessibles sont classés du moins cher au plus cher pour la coopération. Il faut aussi atteindre le seuil de communisme et maintenir 85 % de confiance minimum.</p>
       <p class="world-confidence" id="world-confidence" aria-live="polite">Confiance : 100 % · minimum 85 % pour coopérer</p>
