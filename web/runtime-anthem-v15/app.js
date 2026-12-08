@@ -1,5 +1,5 @@
-const APP_VERSION='2026-12-08-sector-alerts-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-sector-alerts-1';
+const APP_VERSION='2026-12-08-sector-alerts-2';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-sector-alerts-2';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-anthem-hidden-penalty-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
@@ -485,13 +485,11 @@ function syncStakhanovPenaltyVisibility() {
   if(penalty)penalty.hidden=Boolean(audio&&!audio.paused&&!audio.ended&&audio.currentTime<ANTHEM_END_SECONDS);
 }
 
-function showMeasure({ screen, target, activity, convert }) {
+function showMeasure({ screen, target, activity }) {
   setScreen(screen);
   let destination = target ? $(target) : null;
   if (activity) {
-    const card = activity === 'import'
-      ? $('import-buy')?.closest('.activity-card')
-      : cards.get(activity)?.card;
+    const card = cards.get(activity)?.card;
     if (!card) return;
     const list = $('activity-list');
     filter = 'all';
@@ -501,7 +499,7 @@ function showMeasure({ screen, target, activity, convert }) {
     updateActivityFilter();
     activityPage = Math.floor([...list.querySelectorAll('.activity-card')].indexOf(card) / activityPageSize());
     renderActivities();
-    const control = card.querySelector(convert ? 'select.conversion-select' : '.buy-button');
+    const control = card.querySelector('.buy-button');
     destination = control && !control.disabled && !control.closest('[hidden]') ? control : card;
   }
   if (!destination) return;
@@ -520,11 +518,11 @@ function updateSectorBadge(screen, active) {
   }
 }
 
-function renderSectorAlerts(screen, alerts, hasDiplomaticCrisis = false) {
-  updateSectorBadge(screen, alerts.length > 0 || hasDiplomaticCrisis);
+function renderSectorAlerts(screen, alerts) {
+  updateSectorBadge(screen, alerts.length > 0);
   const container = $(`attention-${screen}`);
   container.hidden = alerts.length === 0;
-  const signature = JSON.stringify(alerts.map(({ id, measures }) => [id, ...measures.map(({ screen, target, activity, convert }) => [screen, target, activity, convert])]));
+  const signature = JSON.stringify(alerts.map(({ id, measures }) => [id, ...measures.map(({ screen, target }) => [screen, target])]));
   let view = sectorAlertViews.get(screen);
   if (signature !== view?.signature) {
     const cards = alerts.map(({ measures }) => {
@@ -563,21 +561,7 @@ function renderSectorAlerts(screen, alerts, hasDiplomaticCrisis = false) {
   });
 }
 
-function renderAttention(stats, trust, imports) {
-  const trustBlocked = world.origin && world.partners.length < COUNTRIES.length - 1 && trust < 0.85;
-  const riskyBusinesses = ACTIVITIES.filter(({ id }) => state.owned[id] > 0 && getActivityCorruptionRate(id) > 0)
-    .map(({ id, name }) => ({ activity: id, label: name, rate: state.owned[id] * getActivityCorruptionRate(id) }));
-  if (imports.count > 0 && imports.corruptionPerMinute > 0) {
-    riskyBusinesses.push({ activity: 'import', label: 'Importations américaines', rate: imports.count * imports.corruptionPerMinute });
-  }
-  renderSectorAlerts('work', riskyBusinesses.length ? [{
-    id: 'risky-activity', title: 'Activités qui alimentent la corruption',
-    summary: 'Transforme ces établissements en activités sans risque spécifique de corruption.',
-    measures: riskyBusinesses.map(({ activity, label, rate }) => ({
-      screen: 'work', activity, convert: true, label, detail: `+${format(rate)} point de corruption brute par minute`,
-    })),
-  }] : []);
-
+function renderAttention(stats) {
   const projects = stats.publicProjects;
   const publicAlerts = [];
   const measure = (project, label, context = '') => {
@@ -602,21 +586,9 @@ function renderAttention(stats, trust, imports) {
     id: 'infrastructure', title: 'Équipements à renforcer', summary: 'Atteins les niveaux requis pour supprimer les frais d’urgence.',
     measures: infrastructureMeasures,
   });
-  if ((trustBlocked || (stats.corruption >= 25 && stats.business.owned > 0)) && stats.corruption >= 0.01) publicAlerts.push({
-    id: 'corruption', title: 'Corruption à réduire', summary: 'Le contrôle des comptes retire 30 % de la corruption accumulée.',
-    measures: [measure('audit', 'Ouvrir le contrôle des comptes', projects.audit.cooldownActive ? `Prochaine inspection dans ${duration(projects.audit.cooldownMs)}.` : '')],
-  });
   renderSectorAlerts('public', publicAlerts);
 
-  renderSectorAlerts('world', trustBlocked ? [{
-    id: 'cooperation-trust', title: 'Coopérations suspendues',
-    summary: 'Ramène la confiance à 85 % pour nouer une nouvelle coopération.',
-    measures: [stats.corruption >= 0.01 ? {
-      screen: 'public', target: 'public-project-audit', label: 'Ouvrir le contrôle des comptes', detail: 'Réduis la corruption dans la caisse publique.',
-    } : {
-      screen: 'work', target: 'activities-title', label: 'Ouvrir les activités', detail: 'Développe des activités qui produisent du communisme.',
-    }],
-  }] : [], Boolean(state.diplomacy?.activeId));
+  updateSectorBadge('world', Boolean(state.diplomacy?.activeId));
   renderSectorAlerts('plan', stats.plan.status === 'ready' ? [{
     id: 'plan-reward', title: 'Récompense du plan à recevoir', summary: 'Encaisse la récompense du plan terminé.',
     measures: [{ screen: 'plan', target: 'plan-button', label: 'Aller à la récompense', detail: money(stats.plan.reward) }],
@@ -804,7 +776,7 @@ function render() {
   setText($('plan-status'), !plan.unlocked ? `À ${format(RULES.planUnlock)} points de communisme` : plan.status === 'ready' ? 'Objectif atteint. La récompense est prête.' : plan.status === 'running' ? 'La production suit son cours.' : `Récompense : ${money(plan.reward)}`);
   setText($('plan-reward'), money(plan.reward));
   setText($('plan-countdown'), !plan.unlocked ? `${format(stats.communism)} / ${format(RULES.planUnlock)}` : plan.status === 'ready' ? 'Terminé' : plan.status === 'running' ? duration(plan.remainingMs) : duration(plan.durationMs));
-  renderAttention(stats, worldTrust, offer);
+  renderAttention(stats);
   renderActivities();
   renderGoals();
   renderWorld();
@@ -1374,8 +1346,7 @@ for (const button of document.querySelectorAll('[data-screen]')) {
   button.addEventListener('click', () => {
     const screen = button.dataset.screen;
     if (button.classList.contains('needs-attention') && window.matchMedia('(min-width: 701px)').matches) {
-      const alerts = $(`attention-${screen}`);
-      showMeasure({ screen, target: alerts.hidden ? 'diplomatic-crisis' : alerts.id });
+      showMeasure({ screen, target: screen === 'world' ? 'diplomatic-crisis' : `attention-${screen}` });
     } else {
       setScreen(screen);
     }

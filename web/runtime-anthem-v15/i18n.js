@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-08-download-guide-1';
+import { EN } from './translations-en.js?v=2026-12-08-sector-alerts-2';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -205,13 +205,11 @@ export const COUNTRY_EN = Object.freeze({
   "Vanuatu": "Vanuatu"
 });
 const PATTERN_ROWS = [
-  ['+{0} point de corruption brute par minute', '+{0} gross corruption per minute'],
   ['Il manque {0} en caisse.', 'Public funds are short by {0}.'],
   ['Coût {0}.', 'Costs {0}.'],
   ['Interventions restantes {0}.', 'Interventions left {0}.'],
   ['Demandes restantes {0}.', 'Requests left {0}.'],
   ['Niveau {0} sur {1}.', 'Level {0} of {1}.'],
-  ['Prochaine inspection dans {0}.', 'Next inspection in {0}.'],
   [
     "Commerce transformé en {0} · {1} de frais",
     "Business converted to {0} · {1} in fees"
