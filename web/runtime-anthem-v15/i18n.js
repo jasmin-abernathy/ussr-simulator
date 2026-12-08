@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-08-cleanup-quota-1';
+import { EN } from './translations-en.js?v=2026-12-09-plan-reward-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -448,16 +448,12 @@ const PATTERN_ROWS = [
     "{0}% inflation · {1} corruption"
   ],
   [
-    "Recevoir {0}",
-    "Claim {0}"
+    "+{0} points de communisme",
+    "+{0} communism points"
   ],
   [
     "À {0} points de communisme",
     "At {0} communism points"
-  ],
-  [
-    "Récompense : {0}",
-    "Reward: {0}"
   ],
   [
     "{0} de recettes — absence limitée à 8 heures de gains.",
@@ -476,8 +472,8 @@ const PATTERN_ROWS = [
     "Boost production: {0} roubles earned"
   ],
   [
-    "Plan accompli : +{0}",
-    "Plan completed: +{0}"
+    "Plan accompli · +{0}",
+    "Plan completed · +{0}"
   ],
   [
     "Corruption réduite de {0} · {1} de budget public mobilisés",

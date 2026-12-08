@@ -1,12 +1,12 @@
-const APP_VERSION='2026-12-08-cleanup-quota-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-cleanup-quota-1';
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-anthem-hidden-penalty-1';
+const APP_VERSION='2026-12-09-plan-reward-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-09-plan-reward-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-09-plan-reward-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityCorruptionRate, CORRUPTION_PURCHASE, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, COMMUNISM_PURCHASE_PENALTY, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-08-cleanup-quota-1';
+} from './engine.js?v=2026-12-09-plan-reward-1';
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-11-28-anthem-hidden-penalty-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
@@ -21,6 +21,7 @@ const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFrac
 const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
 const format = number => number > 0 && number < 0.01 ? (language==='en'?'< 0.01':'< 0,01') : Math.abs(number) >= 1000000 ? compact.format(number) : numbers.format(number);
 const money = number => `${format(number)} ₽`;
+const communismRewardText = points => t(`+${format(points)} points de communisme`);
 const setText = (element, value) => {
   const translated=String(t(value));
   if (element && element.textContent !== translated) element.textContent = translated;
@@ -591,7 +592,8 @@ function renderAttention(stats) {
   updateSectorBadge('world', Boolean(state.diplomacy?.activeId));
   renderSectorAlerts('plan', stats.plan.status === 'ready' ? [{
     id: 'plan-reward', title: 'Récompense du plan à recevoir', summary: 'Encaisse la récompense du plan terminé.',
-    measures: [{ screen: 'plan', target: 'plan-button', label: 'Aller à la récompense', detail: money(stats.plan.reward) }],
+    measures: [{ screen: 'plan', target: 'plan-button', label: 'Aller à la récompense',
+      detail: `${money(stats.plan.reward)} · ${communismRewardText(stats.plan.communismReward)}` }],
   }] : []);
 }
 
@@ -775,10 +777,11 @@ function render() {
   }
   if (planButton) {
     planButton.disabled = !canWrite || !plan.unlocked || plan.status === 'running';
-    setText(planButton, !plan.unlocked ? 'Plan verrouillé' : plan.status === 'ready' ? `Recevoir ${money(plan.reward)}` : plan.status === 'running' ? 'Plan en cours' : 'Lancer le plan');
+    setText(planButton, !plan.unlocked ? 'Plan verrouillé' : plan.status === 'ready' ? 'Recevoir la récompense' : plan.status === 'running' ? 'Plan en cours' : 'Lancer le plan');
   }
-  setText($('plan-status'), !plan.unlocked ? `À ${format(RULES.planUnlock)} points de communisme` : plan.status === 'ready' ? 'Objectif atteint. La récompense est prête.' : plan.status === 'running' ? 'La production suit son cours.' : `Récompense : ${money(plan.reward)}`);
+  setText($('plan-status'), !plan.unlocked ? `À ${format(RULES.planUnlock)} points de communisme` : plan.status === 'ready' ? 'Objectif atteint. La récompense est prête.' : plan.status === 'running' ? 'La production suit son cours.' : 'Prêt à lancer');
   setText($('plan-reward'), money(plan.reward));
+  setText($('plan-communism-reward'), communismRewardText(plan.communismReward));
   setText($('plan-countdown'), !plan.unlocked ? `${format(stats.communism)} / ${format(RULES.planUnlock)}` : plan.status === 'ready' ? 'Terminé' : plan.status === 'running' ? duration(plan.remainingMs) : duration(plan.durationMs));
   renderAttention(stats);
   renderActivities();
@@ -867,7 +870,7 @@ $('plan-button')?.addEventListener('click', () => {
   const result = ready ? claimPlan(state, now) : startPlan(state, now);
   if (result.ok) {
     changed();
-    notify(ready ? `Plan accompli : +${money(result.earned)}` : 'Le plan quinquennal est lancé.');
+    notify(ready ? `Plan accompli · +${money(result.earned)} · ${communismRewardText(result.communism)}` : 'Le plan quinquennal est lancé.');
   }
 });
 $('inflation-button')?.addEventListener('click', () => {

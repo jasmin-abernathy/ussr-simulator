@@ -841,6 +841,15 @@ button:disabled {
   font-size:11px;
   color:#f1c6b2
 }
+.plan-reward-values {
+  display:grid;
+  gap:3px;
+  min-width:0
+}
+.plan-reward-values>span {
+  font-size:13px;
+  color:#f7e3d1
+}
 .plan-reward strong {
   font-family:var(--mono);
   font-size:25px;
@@ -1993,6 +2002,9 @@ progress::-moz-progress-bar {
   }
   .plan-reward strong {
     font-size:24px
+  }
+  .plan-reward-values {
+    text-align:right
   }
   .plan-progress-header {
     font-size:11px

@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="alternate" hreflang="fr" href="./?lang=fr">
   <link rel="alternate" hreflang="en" href="./?lang=en">
-  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-08-system-bars-1">
+  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-09-plan-reward-1">
   <script>
     if (new URLSearchParams(location.search).get('page') === 'telechargement') {
       document.documentElement.setAttribute('data-download-guide', '');
@@ -19,12 +19,12 @@
   </script>
   <script type="module">
     if (document.documentElement.hasAttribute('data-download-guide')) {
-      const { initializeLanguage, t } = await import('./runtime-anthem-v15/i18n.js?v=2026-12-08-cleanup-quota-1');
+      const { initializeLanguage, t } = await import('./runtime-anthem-v15/i18n.js?v=2026-12-09-plan-reward-1');
       const language = await initializeLanguage();
       document.title = `${t('Télécharger le jeu sur Android')} · Communist World Simulator`;
       document.querySelector('[data-back-to-game]').href = `./?lang=${language}`;
     } else {
-      await import('./runtime-anthem-v15/app.js?v=2026-12-08-cleanup-quota-1');
+      await import('./runtime-anthem-v15/app.js?v=2026-12-09-plan-reward-1');
     }
   </script>
 <script>
@@ -342,10 +342,16 @@
         <section id="attention-plan" class="sector-alerts" aria-label="Mesures à prendre" hidden></section>
         <p class="plan-description">Un grand chantier.<br>Un nouvel horizon.</p>
         <div class="plan-poster" aria-hidden="true"><span class="plan-number">5</span><svg><use href="./assets/symbols.svg#industry"></use></svg><span class="poster-lines"></span></div>
-        <div class="plan-reward"><span>Récompense</span><strong id="plan-reward">5 000 000 ₽</strong></div>
+        <div class="plan-reward">
+          <span>Récompense</span>
+          <div class="plan-reward-values">
+            <strong id="plan-reward">5 000 000 ₽</strong>
+            <span id="plan-communism-reward">+500 points de communisme</span>
+          </div>
+        </div>
         <div class="plan-progress-header"><span id="plan-status">À partir de 10 000 points</span><span id="plan-countdown">4 h</span></div>
         <progress id="plan-progress" max="100" value="0" aria-label="Progression du plan quinquennal">0 %</progress>
-        <button class="plan-button" id="plan-button" type="button" disabled>Lancer le plan</button>
+        <button class="plan-button" id="plan-button" type="button" aria-describedby="plan-reward plan-communism-reward" disabled>Lancer le plan</button>
       </section>
 
       <section class="goals-card" aria-labelledby="goals-title">

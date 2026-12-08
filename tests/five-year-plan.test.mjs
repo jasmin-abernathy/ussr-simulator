@@ -34,20 +34,24 @@ test('a plan stays available below the launch threshold after a political penalt
   const before = ready.cash;
   assert.equal(ready.recovered, false);
   assert.equal(getStats(ready).plan.unlocked, true);
-  assert.deepEqual(claimPlan(ready, end), { ok: true, earned: RULES.planReward });
+  assert.equal(getStats(ready).plan.communismReward, RULES.planCommunismReward);
+  assert.deepEqual(claimPlan(ready, end), { ok: true, earned: RULES.planReward, communism: RULES.planCommunismReward });
   assert.equal(ready.cash, before + RULES.planReward);
 
   const claimed = hydrateState(exportState(ready, end), end);
   assert.equal(claimPlan(claimed, end).reason, 'plan-not-ready');
   assert.equal(claimed.cash, before + RULES.planReward);
+  assert.equal(claimed.communism, RULES.planUnlock - 1 + RULES.planCommunismReward);
   assert.equal(getStats(claimed).plan.reward, 6000000);
+  assert.equal(getStats(claimed).plan.unlocked, true);
+  claimed.communism = RULES.planUnlock - 1;
   assert.equal(getStats(claimed).plan.unlocked, false);
   assert.equal(startPlan(claimed, end).reason, 'locked');
   claimed.communism = RULES.planUnlock;
   assert.equal(startPlan(claimed, end).ok, true);
 });
 
-test('the active runtime fixes the plan duration at launch and pays the next increased reward', () => {
+test('duration is fixed at launch, rouble rewards grow, and communism rewards stay fixed', () => {
   const state = createState(now);
   state.communism = RULES.planUnlock;
   state.owned.beer = 1;
@@ -62,7 +66,8 @@ test('the active runtime fixes the plan duration at launch and pays the next inc
   const firstEnd = now + first.durationMs;
   advance(state, firstEnd);
   assert.equal(state.plan.status, 'ready');
-  assert.equal(claimPlan(state, firstEnd).earned, 5000000);
+  assert.deepEqual(claimPlan(state, firstEnd), { ok: true, earned: 5000000, communism: RULES.planCommunismReward });
   assert.equal(startPlan(state, firstEnd).durationMs, RULES.minimumPlanDurationMs);
-  assert.equal(claimPlan(state, firstEnd + RULES.minimumPlanDurationMs).earned, 6000000);
+  assert.deepEqual(claimPlan(state, firstEnd + RULES.minimumPlanDurationMs), { ok: true, earned: 6000000, communism: RULES.planCommunismReward });
+  assert.equal(state.communism, RULES.planUnlock + 2 * RULES.planCommunismReward);
 });

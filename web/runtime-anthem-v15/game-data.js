@@ -15,6 +15,7 @@ export const RULES = Object.freeze({
   planDurationMs: 4 * 60 * 60 * 1000,
   planReward: 5000000,
   planRewardGrowth: 1.2,
+  planCommunismReward: 500,
   beerReductionMs: 5 * 60 * 1000,
   minimumPlanDurationMs: 25 * 60 * 1000,
   maxNumber: 1e100,

@@ -342,6 +342,8 @@ export const EN = Object.freeze({
   "Quota d’assainissement atteint. De nouveau disponible à minuit.": "Daily clean-up limit reached. Available again at midnight.",
   "Réduire l’inflation": "Reduce inflation",
   "Plan verrouillé": "Plan locked",
+  "Prêt à lancer": "Ready to launch",
+  "Recevoir la récompense": "Claim the reward",
   "Plan en cours": "Plan in progress",
   "Objectif atteint. La récompense est prête.": "Goal achieved. Your reward is ready.",
   "La production suit son cours.": "Production is underway.",

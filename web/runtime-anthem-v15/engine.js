@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-cooperative-integrity-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-09-plan-reward-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -493,7 +493,7 @@ export function getStats(state, now = Date.now()) {
       remainingMs: state.plan.remainingMs,
       durationMs: state.plan.status === 'idle' ? planDuration(state) : state.plan.durationMs,
       nextDurationMs: planDuration(state),
-      reward: planReward(state), completed: state.plan.completed },
+      reward: planReward(state), communismReward: RULES.planCommunismReward, completed: state.plan.completed },
     offline: { ...state.offline },
   };
 }
@@ -800,16 +800,18 @@ export function startPlan(state, now = Date.now()) {
   return { ok: true, durationMs: state.plan.remainingMs };
 }
 
-/** Claim a completed plan exactly once; the following reward grows by 20%. */
+/** Claim both rewards for a completed plan exactly once. */
 export function claimPlan(state, now = Date.now()) {
   advance(state, now);
   if (state.plan.status !== 'ready') return { ok: false, reason: 'plan-not-ready', earned: 0 };
   const earned = addMoney(state, planReward(state));
+  const previousCommunism = state.communism;
+  state.communism = cap(previousCommunism + RULES.planCommunismReward);
   state.plan.completed = Math.min(RULES.maxOwned, state.plan.completed + 1);
   state.plan.status = 'idle';
   state.plan.remainingMs = 0;
   state.plan.durationMs = 0;
-  return { ok: true, earned };
+  return { ok: true, earned, communism: state.communism - previousCommunism };
 }
 
 /** Historical anticorruption action: -1 inflation point, one tax tick, +1 communism. */
