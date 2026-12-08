@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-08-sector-alerts-2';
+import { EN } from './translations-en.js?v=2026-12-08-cleanup-quota-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -205,6 +205,7 @@ export const COUNTRY_EN = Object.freeze({
   "Vanuatu": "Vanuatu"
 });
 const PATTERN_ROWS = [
+  ['Assainissement · {0}/{1} utilisations disponibles aujourd’hui.', 'Clean-up · {0}/{1} uses left today.'],
   ['Il manque {0} en caisse.', 'Public funds are short by {0}.'],
   ['Coût {0}.', 'Costs {0}.'],
   ['Interventions restantes {0}.', 'Interventions left {0}.'],

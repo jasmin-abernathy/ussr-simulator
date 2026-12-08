@@ -339,6 +339,7 @@ export const EN = Object.freeze({
   "Intervenir": "Intervene",
   "Achète une entreprise pour percevoir des revenus chaque seconde.": "Buy a business to earn income every second.",
   "Assainir · 15 ₽ de caisse publique": "Clean up · 15 ₽ from public funds",
+  "Quota d’assainissement atteint. De nouveau disponible à minuit.": "Daily clean-up limit reached. Available again at midnight.",
   "Réduire l’inflation": "Reduce inflation",
   "Plan verrouillé": "Plan locked",
   "Plan en cours": "Plan in progress",

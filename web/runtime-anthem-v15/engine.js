@@ -7,6 +7,18 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const cap = (value, maximum = RULES.maxNumber) => Math.min(maximum, Math.max(0, value));
 const time = value => typeof value === 'number' && Number.isFinite(value)
   ? cap(value, MAX_TIME) : Date.now();
+const CLEANUP_DAILY_LIMIT = 2;
+const CLEANUP_COST = 15;
+
+function getCleanupQuota(state, now) {
+  const date = new Date(time(now));
+  const today = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+  // A clock adjustment backwards should not grant extra uses.
+  const day = Math.max(today, state.cleanupDay ?? 0);
+  const used = day === state.cleanupDay ? state.cleanupUses ?? 0 : 0;
+  return { day, used, remaining: CLEANUP_DAILY_LIMIT - used, limit: CLEANUP_DAILY_LIMIT };
+}
+
 /** An audit charge accrues every thirty minutes and up to six may be saved.
  * Reaching the cap stops the clock, so spending one cannot immediately
  * reclaim another charge accrued while the reserve was full.
@@ -42,6 +54,7 @@ export function createState(now = Date.now()) {
     owned: Object.fromEntries(ACTIVITIES.map(item => [item.id, 0])),
     counters: { production: RULES.initialProduction, taxes: 0, productionBonusPercent: 0, taxBonusPercent: 0 },
     productionSteps: 0, taxSteps: 0,
+    cleanupDay: 0, cleanupUses: 0,
     lastUpdate: time(now), tickRemainderMs: 0,
     plan: { status: 'idle', remainingMs: 0, durationMs: 0, completed: 0 },
     diplomacy: hydrateDiplomacy(),
@@ -131,6 +144,8 @@ export function hydrateState(raw, now = Date.now()) {
   const legacyAnchor=state.lastAuditAt||Math.min(now,typeof raw.lastUpdate==='number'?raw.lastUpdate:now);
   state.auditCharges=raw.auditCharges===undefined?(state.lastAuditAt?0:1):readNumber(raw.auditCharges,1,AUDIT_MAX_CHARGES,true);
   state.auditChargeAt=raw.auditChargeAt===undefined?legacyAnchor:readNumber(raw.auditChargeAt,legacyAnchor,MAX_TIME,true);
+  if (raw.cleanupDay !== undefined) state.cleanupDay = readNumber(raw.cleanupDay, 0, Number.MAX_SAFE_INTEGER, true);
+  if (raw.cleanupUses !== undefined) state.cleanupUses = readNumber(raw.cleanupUses, 0, CLEANUP_DAILY_LIMIT, true);
   state.crisesPending=raw.crisesPending===undefined?0:readNumber(raw.crisesPending,0,3,true);
   state.crisesGenerated=raw.crisesGenerated===undefined?0:readNumber(raw.crisesGenerated,0,Number.MAX_SAFE_INTEGER,true);
   state.crisisRemainderMs=raw.crisisRemainderMs===undefined?0:readNumber(raw.crisisRemainderMs,0,899999.999);
@@ -458,7 +473,11 @@ export function spendPublicBudget(state,project,now=Date.now()){
  }
  return {ok:true,spent:offer.cost,project};
 }
-export function getStats(state) {
+export function getStats(state, now = Date.now()) {
+  const cleanupQuota = getCleanupQuota(state, now);
+  const canReduceInflation = (state.corruption || 0) >= 1
+    ? cleanupQuota.remaining > 0 && (!state.worldEconomyEnabled || (state.publicBudget || 0) >= CLEANUP_COST)
+    : state.taxSteps >= RULES.taxInflationStep;
   return {
     cash: state.cash, totalEarned: state.totalEarned, publicBudget:state.publicBudget||0, publicTaxesCollected:state.publicTaxesCollected||0, publicSpent:state.publicSpent||0, publicProjects:publicProjectOffers(state), crisesPending:state.crisesPending||0, communism: state.communism, communismPerMinute: getCommunismPerMinute(state), corruption: state.corruption||0, corruptionPerMinute:corruptionPerMinute(state), corruptionBreakdown:getCorruptionBreakdown(state), commerceRevenuePerSecond:commerceRevenuePerSecond(state), clicks: state.clicks,
     productionPerClick: production(state), manualProductionBonus: manualProductionBonus(state), taxesPerSecond: state.worldEconomyEnabled?0:taxes(state),
@@ -469,7 +488,7 @@ export function getStats(state) {
     productionBonusPercent: state.counters.productionBonusPercent, taxBonusPercent: state.counters.taxBonusPercent,
     productionInflation: inflation(state.productionSteps, RULES.productionInflationStep),
     taxInflation: inflation(state.taxSteps, RULES.taxInflationStep),
-    canReduceInflation: state.taxSteps >= RULES.taxInflationStep || ((state.corruption||0)>=1&&(!state.worldEconomyEnabled||(state.publicBudget||0)>=15)),
+    cleanupQuota, canReduceInflation,
     plan: { unlocked: state.plan.status !== 'idle' || state.communism >= RULES.planUnlock, status: state.plan.status,
       remainingMs: state.plan.remainingMs,
       durationMs: state.plan.status === 'idle' ? planDuration(state) : state.plan.durationMs,
@@ -794,16 +813,20 @@ export function claimPlan(state, now = Date.now()) {
 }
 
 /** Historical anticorruption action: -1 inflation point, one tax tick, +1 communism. */
-export function reduceInflation(state) {
+export function reduceInflation(state, now = Date.now()) {
   if((state.corruption||0)>=1){
+    const quota = getCleanupQuota(state, now);
+    if (quota.remaining === 0) return { ok: false, reason: 'cleanup-quota' };
     // In the world economy, restoring political confidence costs public
-    // resources, avoiding an unlimited, free corruption-removal exploit.
-    const cost=state.worldEconomyEnabled?15:0;
+    // resources as well as a daily cleanup use.
+    const cost=state.worldEconomyEnabled?CLEANUP_COST:0;
     if((state.publicBudget||0)<cost)return {ok:false,reason:'public-funds',required:cost};
     const removed=Math.min(5,state.corruption);
     state.publicBudget=Math.max(0,(state.publicBudget||0)-cost);
     state.publicSpent=cap((state.publicSpent||0)+cost);
     state.corruption=Math.max(0,state.corruption-removed);
+    state.cleanupDay = quota.day;
+    state.cleanupUses = quota.used + 1;
     return {ok:true,earned:0,corruptionReduced:removed,spent:cost};
   }
   if (state.taxSteps < RULES.taxInflationStep) return { ok: false, reason: 'no-inflation', earned: 0 };

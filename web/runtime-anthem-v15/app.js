@@ -1,12 +1,12 @@
-const APP_VERSION='2026-12-08-sector-alerts-2';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-sector-alerts-2';
+const APP_VERSION='2026-12-08-cleanup-quota-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-cleanup-quota-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-anthem-hidden-penalty-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityCorruptionRate, CORRUPTION_PURCHASE, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, COMMUNISM_PURCHASE_PENALTY, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-08-diplomacy-2';
+} from './engine.js?v=2026-12-08-cleanup-quota-1';
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-11-28-anthem-hidden-penalty-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
@@ -754,6 +754,10 @@ function render() {
     : 'Achète une entreprise pour percevoir des revenus chaque seconde.');
   setText($('session-stats'), `${integer.format(stats.clicks)} clics · ${format(stats.totalEarned)} roubles produits · ${integer.format(stats.plan.completed)} plans terminés`);
   setText($('inflation-value'), `${stats.taxInflation} % inflation · ${format(stats.corruption)} corruption`);
+  const { remaining, limit } = stats.cleanupQuota;
+  setText($('cleanup-quota'), remaining > 0
+    ? `Assainissement · ${remaining}/${limit} utilisations disponibles aujourd’hui.`
+    : 'Quota d’assainissement atteint. De nouveau disponible à minuit.');
   const inflationButton = $('inflation-button');
   if(inflationButton){
     inflationButton.disabled=!canWrite||!stats.canReduceInflation;
@@ -868,8 +872,9 @@ $('plan-button')?.addEventListener('click', () => {
 });
 $('inflation-button')?.addEventListener('click', () => {
   if (!canWrite) return;
-  advance(state);
-  const result = reduceInflation(state);
+  const now = Date.now();
+  advance(state, now);
+  const result = reduceInflation(state, now);
   if(result.ok){
     changed();
     notify(result.corruptionReduced
@@ -877,6 +882,8 @@ $('inflation-button')?.addEventListener('click', () => {
       : `Inflation des taxes : −1 point · +1 communisme · +${money(result.earned)}`);
   } else if(result.reason==='public-funds'){
     notify('Caisse publique insuffisante pour financer une enquête anticorruption.');
+  } else if (result.reason === 'cleanup-quota') {
+    render();
   }
 });
 
