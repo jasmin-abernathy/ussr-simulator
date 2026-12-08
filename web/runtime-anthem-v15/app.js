@@ -1,5 +1,5 @@
-const APP_VERSION='2026-12-08-diplomacy-2';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-diplomacy-1';
+const APP_VERSION='2026-12-08-sector-alerts-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-08-sector-alerts-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-11-28-anthem-hidden-penalty-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
@@ -44,6 +44,12 @@ let worldDisplayLimit=30;
 let lastWorldDisplayStage=0;
 let selectedBilateralCountry='';
 let diplomaticRequirementsKey = '';
+const sectorAlertViews = new Map();
+const diplomaticProjects = new Map([
+  ['publicServicesLevel', 'services'], ['internationalAidLevel', 'solidarity'],
+  ['publicTransportLevel', 'transport'], ['publicHousingLevel', 'housing'],
+  ['transparencyHouses', 'transparency'], ['citizensInspectorates', 'inspectorates'],
+]);
 let toastTimeout;
 let installPrompt;
 let dirty = false;
@@ -479,6 +485,144 @@ function syncStakhanovPenaltyVisibility() {
   if(penalty)penalty.hidden=Boolean(audio&&!audio.paused&&!audio.ended&&audio.currentTime<ANTHEM_END_SECONDS);
 }
 
+function showMeasure({ screen, target, activity, convert }) {
+  setScreen(screen);
+  let destination = target ? $(target) : null;
+  if (activity) {
+    const card = activity === 'import'
+      ? $('import-buy')?.closest('.activity-card')
+      : cards.get(activity)?.card;
+    if (!card) return;
+    const list = $('activity-list');
+    filter = 'all';
+    search = '';
+    const searchField = $('activity-search');
+    if (searchField) searchField.value = '';
+    updateActivityFilter();
+    activityPage = Math.floor([...list.querySelectorAll('.activity-card')].indexOf(card) / activityPageSize());
+    renderActivities();
+    const control = card.querySelector(convert ? 'select.conversion-select' : '.buy-button');
+    destination = control && !control.disabled && !control.closest('[hidden]') ? control : card;
+  }
+  if (!destination) return;
+  const focusTarget = destination.disabled ? destination.closest('article') ?? destination.parentElement : destination;
+  if (focusTarget.tabIndex < 0) focusTarget.tabIndex = -1;
+  focusTarget.classList.add('measure-target');
+  focusTarget.scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+  focusTarget.focus({ preventScroll: true });
+}
+
+function updateSectorBadge(screen, active) {
+  for (const button of document.querySelectorAll(`button[data-screen="${screen}"]`)) {
+    button.classList.toggle('needs-attention', active);
+    if (active) button.setAttribute('aria-describedby', 'sector-attention-description');
+    else button.removeAttribute('aria-describedby');
+  }
+}
+
+function renderSectorAlerts(screen, alerts, hasDiplomaticCrisis = false) {
+  updateSectorBadge(screen, alerts.length > 0 || hasDiplomaticCrisis);
+  const container = $(`attention-${screen}`);
+  container.hidden = alerts.length === 0;
+  const signature = JSON.stringify(alerts.map(({ id, measures }) => [id, ...measures.map(({ screen, target, activity, convert }) => [screen, target, activity, convert])]));
+  let view = sectorAlertViews.get(screen);
+  if (signature !== view?.signature) {
+    const cards = alerts.map(({ measures }) => {
+      const card = document.createElement('article');
+      card.className = 'sector-alert';
+      const title = document.createElement('h3');
+      const summary = document.createElement('p');
+      const list = document.createElement('ul');
+      const rows = measures.map(measure => {
+        const row = document.createElement('li');
+        const detail = document.createElement('span');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'measure-link';
+        button.addEventListener('click', () => showMeasure(measure));
+        row.append(detail, button);
+        list.append(row);
+        return { detail, button };
+      });
+      card.append(title, summary, list);
+      return { card, title, summary, rows };
+    });
+    container.replaceChildren(...cards.map(({ card }) => card));
+    view = { signature, cards };
+    sectorAlertViews.set(screen, view);
+  }
+  alerts.forEach(({ title, summary, measures }, index) => {
+    const card = view.cards[index];
+    setText(card.title, title);
+    setText(card.summary, summary);
+    measures.forEach(({ label, detail }, index) => {
+      const row = card.rows[index];
+      setText(row.detail, detail);
+      setText(row.button, label);
+    });
+  });
+}
+
+function renderAttention(stats, trust, imports) {
+  const trustBlocked = world.origin && world.partners.length < COUNTRIES.length - 1 && trust < 0.85;
+  const riskyBusinesses = ACTIVITIES.filter(({ id }) => state.owned[id] > 0 && getActivityCorruptionRate(id) > 0)
+    .map(({ id, name }) => ({ activity: id, label: name, rate: state.owned[id] * getActivityCorruptionRate(id) }));
+  if (imports.count > 0 && imports.corruptionPerMinute > 0) {
+    riskyBusinesses.push({ activity: 'import', label: 'Importations américaines', rate: imports.count * imports.corruptionPerMinute });
+  }
+  renderSectorAlerts('work', riskyBusinesses.length ? [{
+    id: 'risky-activity', title: 'Activités qui alimentent la corruption',
+    summary: 'Transforme ces établissements en activités sans risque spécifique de corruption.',
+    measures: riskyBusinesses.map(({ activity, label, rate }) => ({
+      screen: 'work', activity, convert: true, label, detail: `+${format(rate)} point de corruption brute par minute`,
+    })),
+  }] : []);
+
+  const projects = stats.publicProjects;
+  const publicAlerts = [];
+  const measure = (project, label, context = '') => {
+    const budget = projects[project];
+    const missing = Math.max(0, budget.cost - stats.publicBudget);
+    const price = missing > 0 ? `Il manque ${money(missing)} en caisse.` : `Coût ${money(budget.cost)}.`;
+    return { screen: 'public', target: `public-project-${project}`, label, detail: [context, price].filter(Boolean).map(t).join(' ') };
+  };
+  if (stats.crisesPending > 0) publicAlerts.push({
+    id: 'economic-crises', title: 'Crises économiques', summary: 'Finance les interventions pour rétablir les services et la collecte fiscale.',
+    measures: [measure('crisis', 'Ouvrir la gestion des crises', `Interventions restantes ${integer.format(stats.crisesPending)}.`)],
+  });
+  if (projects.needs.pending > 0) publicAlerts.push({
+    id: 'public-needs', title: 'Besoins collectifs en attente', summary: projects.needs.name,
+    measures: [measure('needs', 'Ouvrir le financement du besoin', `Demandes restantes ${integer.format(projects.needs.pending)}.`)],
+  });
+  const infrastructure = stats.business.infrastructure;
+  const infrastructureMeasures = [['services', 'Services publics'], ['transport', 'Transports publics'], ['housing', 'Logements coopératifs']]
+    .filter(([id]) => infrastructure.missing[id] > 0)
+    .map(([id, label]) => measure(id, label, `Niveau ${integer.format(projects[id].level)} sur ${integer.format(infrastructure.required[id])}.`));
+  if (infrastructureMeasures.length) publicAlerts.push({
+    id: 'infrastructure', title: 'Équipements à renforcer', summary: 'Atteins les niveaux requis pour supprimer les frais d’urgence.',
+    measures: infrastructureMeasures,
+  });
+  if ((trustBlocked || (stats.corruption >= 25 && stats.business.owned > 0)) && stats.corruption >= 0.01) publicAlerts.push({
+    id: 'corruption', title: 'Corruption à réduire', summary: 'Le contrôle des comptes retire 30 % de la corruption accumulée.',
+    measures: [measure('audit', 'Ouvrir le contrôle des comptes', projects.audit.cooldownActive ? `Prochaine inspection dans ${duration(projects.audit.cooldownMs)}.` : '')],
+  });
+  renderSectorAlerts('public', publicAlerts);
+
+  renderSectorAlerts('world', trustBlocked ? [{
+    id: 'cooperation-trust', title: 'Coopérations suspendues',
+    summary: 'Ramène la confiance à 85 % pour nouer une nouvelle coopération.',
+    measures: [stats.corruption >= 0.01 ? {
+      screen: 'public', target: 'public-project-audit', label: 'Ouvrir le contrôle des comptes', detail: 'Réduis la corruption dans la caisse publique.',
+    } : {
+      screen: 'work', target: 'activities-title', label: 'Ouvrir les activités', detail: 'Développe des activités qui produisent du communisme.',
+    }],
+  }] : [], Boolean(state.diplomacy?.activeId));
+  renderSectorAlerts('plan', stats.plan.status === 'ready' ? [{
+    id: 'plan-reward', title: 'Récompense du plan à recevoir', summary: 'Encaisse la récompense du plan terminé.',
+    measures: [{ screen: 'plan', target: 'plan-button', label: 'Aller à la récompense', detail: money(stats.plan.reward) }],
+  }] : []);
+}
+
 function render() {
   syncStakhanovPenaltyVisibility();
   const stats = getStats(state);
@@ -660,6 +804,7 @@ function render() {
   setText($('plan-status'), !plan.unlocked ? `À ${format(RULES.planUnlock)} points de communisme` : plan.status === 'ready' ? 'Objectif atteint. La récompense est prête.' : plan.status === 'running' ? 'La production suit son cours.' : `Récompense : ${money(plan.reward)}`);
   setText($('plan-reward'), money(plan.reward));
   setText($('plan-countdown'), !plan.unlocked ? `${format(stats.communism)} / ${format(RULES.planUnlock)}` : plan.status === 'ready' ? 'Terminé' : plan.status === 'running' ? duration(plan.remainingMs) : duration(plan.durationMs));
+  renderAttention(stats, worldTrust, offer);
   renderActivities();
   renderGoals();
   renderWorld();
@@ -696,14 +841,19 @@ $('produce-button').addEventListener('click', event => {
   }
 });
 
+function updateActivityFilter() {
+  for (const button of document.querySelectorAll('[data-filter]')) {
+    const active = button.dataset.filter === filter;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+}
+
 for (const button of document.querySelectorAll('[data-filter]')) {
   button.addEventListener('click', () => {
     filter = button.dataset.filter;
     activityPage=0;
-    for (const other of document.querySelectorAll('[data-filter]')) {
-      other.classList.toggle('is-active', other === button);
-      other.setAttribute('aria-pressed', String(other === button));
-    }
+    updateActivityFilter();
     renderActivities();
   });
 }
@@ -1220,7 +1370,17 @@ function setScreen(screen) {
   }
   window.scrollTo({top:0,behavior:'instant'});
 }
-for(const b of document.querySelectorAll('[data-screen]'))b.addEventListener('click',()=>setScreen(b.dataset.screen));
+for (const button of document.querySelectorAll('[data-screen]')) {
+  button.addEventListener('click', () => {
+    const screen = button.dataset.screen;
+    if (button.classList.contains('needs-attention') && window.matchMedia('(min-width: 701px)').matches) {
+      const alerts = $(`attention-${screen}`);
+      showMeasure({ screen, target: alerts.hidden ? 'diplomatic-crisis' : alerts.id });
+    } else {
+      setScreen(screen);
+    }
+  });
+}
 setScreen('home');
 const choice=document.getElementById('country-choice');
 for(const c of START_COUNTRIES){const option=document.createElement('option');option.value=c.id;option.textContent=t(c.name);choice.append(option);}
@@ -1249,10 +1409,6 @@ function renderDiplomacy() {
   const card = $('diplomatic-crisis');
   const crisis = getDiplomaticCrisis(state);
   card.hidden = !crisis;
-  const tab = document.querySelector('.mobile-nav [data-screen="world"]');
-  tab?.classList.toggle('has-diplomatic-crisis', Boolean(crisis));
-  if (crisis) tab?.setAttribute('aria-label', t('Monde · crise diplomatique en cours'));
-  else tab?.removeAttribute('aria-label');
   if (!crisis) return;
 
   setText($('diplomatic-crisis-title'), crisis.name);
@@ -1266,7 +1422,7 @@ function renderDiplomacy() {
   if (key === diplomaticRequirementsKey) return;
   diplomaticRequirementsKey = key;
   const list = $('diplomatic-crisis-requirements');
-  list.replaceChildren(...crisis.requirements.map(({ name, current, level }) => {
+  list.replaceChildren(...crisis.requirements.map(({ item, name, current, level }) => {
     const row = document.createElement('li');
     const label = document.createElement('span');
     const progress = document.createElement('strong');
@@ -1274,6 +1430,18 @@ function renderDiplomacy() {
     progress.textContent = `${integer.format(current)} / ${integer.format(level)}`;
     row.classList.toggle('is-ready', current >= level);
     row.append(label, progress);
+    if (current < level) {
+      const project = diplomaticProjects.get(item);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'measure-link';
+      setText(button, project ? 'Ouvrir dans Caisse' : 'Ouvrir dans Activités');
+      button.setAttribute('aria-label', `${button.textContent} · ${t(name)}`);
+      button.addEventListener('click', () => showMeasure(project
+        ? { screen: 'public', target: `public-project-${project}` }
+        : { screen: 'work', activity: item }));
+      row.append(button);
+    }
     return row;
   }));
 }

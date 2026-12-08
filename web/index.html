@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="alternate" hreflang="fr" href="./?lang=fr">
   <link rel="alternate" hreflang="en" href="./?lang=en">
-  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-08-diplomacy-1">
-  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-12-08-diplomacy-2"></script>
+  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-08-sector-alerts-1">
+  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-12-08-sector-alerts-1"></script>
 <script>
 /* Web playtest: disable the previous offline service worker and its caches.
    The game state is in localStorage and must never be touched here. */
@@ -142,6 +142,7 @@
         <span class="count-label"><span id="owned-count">0</span><span id="owned-label"> activité</span></span>
       </div>
       <p class="section-description">Toutes les activités et tous les investissements sont réunis ici, avec une pagination adaptée à ton écran. Certains achats rapportent du communisme mais augmentent la corruption.</p>
+      <section id="attention-work" class="sector-alerts" aria-label="Mesures à prendre" hidden></section>
 
       <div class="activity-toolbar">
         <div class="filter-tabs" role="group" aria-label="Afficher les activités">
@@ -222,6 +223,7 @@
         <span class="count-label">Budget collectif</span>
       </div>
       <p class="section-description">Les activités produisent des recettes après impôt pour la trésorerie et des taxes pour la caisse publique. Ici, choisis tes priorités : services collectifs, équipements, prévention et contrôle des comptes.</p>
+      <section id="attention-public" class="sector-alerts" aria-label="Mesures à prendre" hidden></section>
       <section class="finance-panel" aria-labelledby="finance-title">
         <div class="finance-panel-heading">
           <div>
@@ -286,6 +288,7 @@
         <strong id="world-stage-title">Vague 1 sur 7 · 30 pays</strong>
         <p id="world-stage-description">Commence par les voisins géographiques du pays choisi. Chaque vague terminée débloque la suivante.</p>
       </section>
+      <section id="attention-world" class="sector-alerts" aria-label="Mesures à prendre" hidden></section>
       <section class="diplomatic-crisis" id="diplomatic-crisis" aria-labelledby="diplomatic-crisis-title" hidden>
         <p class="diplomatic-crisis-type">Crise diplomatique</p>
         <h3 id="diplomatic-crisis-title"></h3>
@@ -306,6 +309,7 @@
       <section class="plan-card" id="plan-panel" aria-labelledby="plan-title">
         <div class="plan-topline"><span class="eyebrow">VOIR PLUS GRAND</span><svg class="plan-star" aria-hidden="true"><use href="./assets/symbols.svg#star"></use></svg></div>
         <h2 id="plan-title">Le plan<br>quinquennal.</h2>
+        <section id="attention-plan" class="sector-alerts" aria-label="Mesures à prendre" hidden></section>
         <p class="plan-description">Un grand chantier.<br>Un nouvel horizon.</p>
         <div class="plan-poster" aria-hidden="true"><span class="plan-number">5</span><svg><use href="./assets/symbols.svg#industry"></use></svg><span class="poster-lines"></span></div>
         <div class="plan-reward"><span>Récompense</span><strong id="plan-reward">5 000 000 ₽</strong></div>
@@ -338,6 +342,7 @@
 
   <footer class="game-footer"><span>COMMUNIST WORLD SIMULATOR</span><p>Un petit commencement. De grandes possibilités.</p><a href="https://github.com/jasmin-abernathy/ussr-simulator" target="_blank" rel="noopener noreferrer">Le projet</a> <span class="web-only">· <a data-language-link href="./?lang=en" lang="en">English</a></span><span class="web-only"> · <a href="https://www.advarp.org/jeux/communist-world-simulator/communist-world-simulator.apk" target="_blank" rel="noopener noreferrer">Télécharger l’APK Android</a></span></footer>
 
+  <span id="sector-attention-description" hidden>Une intervention est nécessaire.</span>
   <nav class="mobile-nav" aria-label="Navigation principale">
     <button class="is-active" type="button" data-screen="home" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg><span>Accueil</span></button>
     <button type="button" data-screen="work"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l6 4V9l6 4V5h5l1 16H3z"/><path d="M7 18h2m4 0h2m3-9h2"/></svg><span>Activités</span></button>

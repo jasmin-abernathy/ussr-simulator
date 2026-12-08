@@ -3438,22 +3438,37 @@ conic-gradient(#17bd2a 0% var(--anthem-progress),#090909 var(--anthem-progress) 
 }
 .game-session-warning[hidden]{display:none!important}
 
+.sector-alerts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.sector-alert,
 .diplomatic-crisis {
   display: grid;
   gap: 10px;
-  margin: 14px 0;
   padding: clamp(14px, 3vw, 22px);
   border: 1px solid #d5a28f;
   border-left: 4px solid var(--red);
   border-radius: 12px;
   background: #fcf0e9;
+  color: var(--ink);
 }
 
+.diplomatic-crisis { margin: 14px 0; }
+.plan-card .sector-alert { padding: 12px; }
+
+.sector-alert h3,
+.sector-alert p,
 .diplomatic-crisis h3,
 .diplomatic-crisis h4,
 .diplomatic-crisis p {
   margin: 0;
 }
+
+.sector-alert h3 { font-size: 1rem; }
+.sector-alert p, .sector-alert li { font-size: .875rem; line-height: 1.4; }
 
 .diplomatic-crisis-type,
 .diplomatic-crisis-pressure strong {
@@ -3461,6 +3476,7 @@ conic-gradient(#17bd2a 0% var(--anthem-progress),#090909 var(--anthem-progress) 
   font-weight: 700;
 }
 
+.sector-alert ul,
 .diplomatic-crisis-requirements {
   display: grid;
   gap: 6px;
@@ -3469,14 +3485,19 @@ conic-gradient(#17bd2a 0% var(--anthem-progress),#090909 var(--anthem-progress) 
   list-style: none;
 }
 
+.sector-alert li,
 .diplomatic-crisis-requirements li {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 6px 8px;
   border-radius: 6px;
   background: #fffaf5;
 }
+
+.sector-alert li > span,
+.diplomatic-crisis-requirements li > span { flex: 1 1 8rem; }
 
 .diplomatic-crisis-requirements strong {
   flex-shrink: 0;
@@ -3493,20 +3514,40 @@ conic-gradient(#17bd2a 0% var(--anthem-progress),#090909 var(--anthem-progress) 
   min-height: 44px;
 }
 
-.mobile-nav button.has-diplomatic-crisis {
+.measure-link {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #d5a28f;
+  border-radius: 7px;
+  background: #fff;
+  color: #8d291f;
+  font: inherit;
+  font-size: .825rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.measure-link:hover { background: #fff1eb; }
+.measure-target:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+
+button[data-screen].needs-attention {
   position: relative;
 }
 
-.mobile-nav button.has-diplomatic-crisis::after {
+button[data-screen].needs-attention::after {
   position: absolute;
-  top: 5px;
-  right: max(4px, calc(50% - 19px));
-  width: 7px;
-  height: 7px;
+  top: 4px;
+  right: max(2px, calc(50% - 20px));
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
   border-radius: 50%;
   background: var(--red);
   content: '';
+  pointer-events: none;
 }
+
+.home-shortcuts button.needs-attention::after { right: max(2px, calc(50% - 25px)); }
 .game-session-warning p{margin:0 0 11px;font-size:13px;font-weight:650;line-height:1.45}
 .game-session-warning button{
   display:block;width:100%;min-height:48px;
