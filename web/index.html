@@ -12,7 +12,21 @@
   <link rel="alternate" hreflang="fr" href="./?lang=fr">
   <link rel="alternate" hreflang="en" href="./?lang=en">
   <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-08-sector-alerts-1">
-  <script type="module" src="./runtime-anthem-v15/app.js?v=2026-12-08-sector-alerts-1"></script>
+  <script>
+    if (new URLSearchParams(location.search).get('page') === 'telechargement') {
+      document.documentElement.setAttribute('data-download-guide', '');
+    }
+  </script>
+  <script type="module">
+    if (document.documentElement.hasAttribute('data-download-guide')) {
+      const { initializeLanguage, t } = await import('./runtime-anthem-v15/i18n.js?v=2026-12-08-download-guide-1');
+      const language = await initializeLanguage();
+      document.title = `${t('Télécharger le jeu sur Android')} · Communist World Simulator`;
+      document.querySelector('[data-back-to-game]').href = `./?lang=${language}`;
+    } else {
+      await import('./runtime-anthem-v15/app.js?v=2026-12-08-sector-alerts-1');
+    }
+  </script>
 <script>
 /* Web playtest: disable the previous offline service worker and its caches.
    The game state is in localStorage and must never be touched here. */
@@ -40,6 +54,24 @@
   if (document.documentElement.hasAttribute('data-native-app') || window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('native-app');
 </script>
 <style>
+    .download-page { display: none; width: min(100% - 32px, 720px); margin: 0 auto; padding: 24px 0 42px; }
+    .download-nav, .download-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+    .download-nav { justify-content: space-between; margin-bottom: 24px; }
+    .download-nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+    .download-page h1 { margin: 0 0 12px; font-family: var(--display); font-size: clamp(2.15rem, 6vw, 3.25rem); font-weight: 500; line-height: 1.08; }
+    .download-page h2 { margin: 0 0 10px; font-size: 1.25rem; }
+    .download-page h3 { margin: 20px 0 8px; font-size: 1rem; }
+    .download-page p { margin: 0 0 12px; }
+    .download-page p:last-child { margin-bottom: 0; }
+    .download-card { margin: 20px 0; padding: clamp(16px, 4vw, 26px); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .download-warning { border-left: 4px solid var(--red); }
+    .download-actions .primary-button { min-height: 48px; color: #fff; text-align: center; }
+    .download-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+    .download-card ol { margin: 0 0 12px; padding-left: 22px; }
+    .download-card li + li { margin-top: 6px; }
+    html[data-download-guide] body { padding-bottom: 0; }
+    html[data-download-guide] body > :not(.download-page) { display: none !important; }
+    html[data-download-guide] .download-page { display: block; }
   .native-app .web-only, html[data-native-app] .web-only { display:none !important; }
   .header-language { display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:0 6px; border:1px solid var(--line); color:var(--ink); font-weight:800; font-size:12px; text-decoration:none; border-radius:8px; }
   .language-setting { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 16px; padding:12px; border:1px solid var(--line); border-radius:12px; }
@@ -340,7 +372,7 @@
     </aside>
   </main>
 
-  <footer class="game-footer"><span>COMMUNIST WORLD SIMULATOR</span><p>Un petit commencement. De grandes possibilités.</p><a href="https://github.com/jasmin-abernathy/ussr-simulator" target="_blank" rel="noopener noreferrer">Le projet</a> <span class="web-only">· <a data-language-link href="./?lang=en" lang="en">English</a></span><span class="web-only"> · <a href="./telecharger.html">Téléchargement Android</a></span></footer>
+  <footer class="game-footer"><span>COMMUNIST WORLD SIMULATOR</span><p>Un petit commencement. De grandes possibilités.</p><a href="https://github.com/jasmin-abernathy/ussr-simulator" target="_blank" rel="noopener noreferrer">Le projet</a> <span class="web-only">· <a data-language-link href="./?lang=en" lang="en">English</a></span><span class="web-only"> · <a href="./?page=telechargement">Téléchargement Android</a></span></footer>
 
   <span id="sector-attention-description" hidden>Une intervention est nécessaire.</span>
   <nav class="mobile-nav" aria-label="Navigation principale">
@@ -386,7 +418,7 @@
     <p class="dialog-note">L’importation remplace la partie ouverte par celle du fichier choisi.</p>
     <div class="reset-area"><div><h3>Un nouveau départ</h3><p>Recommencer avec une économie toute neuve.</p></div><button id="reset-open" class="danger-button" type="button">Recommencer</button></div>
     <p class="dialog-note"><a href="https://revolut.me/jasumino" target="_blank" rel="noopener noreferrer">Offrir un shot de vodka au créateur</a><br>Soutien volontaire via Revolut, sans avantage dans le jeu.</p>
-    <p class="dialog-note web-only"><a href="./telecharger.html">Téléchargement Android</a></p>
+    <p class="dialog-note web-only"><a href="./?page=telechargement">Téléchargement Android</a></p>
     <p class="about-line">Jeu indépendant et open source · Sans publicité ni compte à créer.<br><a href="https://github.com/jasmin-abernathy/ussr-simulator" target="_blank" rel="noopener noreferrer">Voir le code et les crédits</a></p>
   </dialog>
 
@@ -408,5 +440,45 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <main class="download-page">
+    <nav class="download-nav">
+      <a href="./" data-back-to-game>Retour au jeu</a>
+      <a href="?page=telechargement&amp;lang=en" data-language-link lang="en">English</a>
+    </nav>
+    <h1>Télécharger le jeu sur Android</h1>
+    <p>L’application est distribuée sous forme d’APK signée, en dehors du Play Store.</p>
+
+    <section class="download-card download-warning" aria-labelledby="download-warning-title">
+      <h2 id="download-warning-title">Avertissements de sécurité</h2>
+      <p>Au téléchargement, Chrome peut afficher « Fichier potentiellement dangereux » parce qu’un APK permet d’installer une application ou parce que le fichier est peu connu de ses protections.</p>
+      <p>À l’installation, Android peut demander l’autorisation d’installer depuis cette source. Si Google Play Protect propose une analyse, lance-la. Si l’analyse signale une application dangereuse ou bloque l’installation, arrête-toi là.</p>
+      <p><a href="https://support.google.com/chrome/answer/6261569">Aide Chrome sur les téléchargements</a> · <a href="https://support.google.com/googleplay/answer/2812853">Aide Google Play Protect</a></p>
+    </section>
+
+    <div class="download-actions">
+      <a class="primary-button" href="./communist-world-simulator.apk">Télécharger l’APK Android</a>
+      <a href="https://github.com/jasmin-abernathy/ussr-simulator/releases/download/android-latest/communist-world-simulator.apk">Copie GitHub</a>
+      <a href="./communist-world-simulator.apk.sha256">Empreinte SHA-256</a>
+      <a href="https://github.com/jasmin-abernathy/ussr-simulator/blob/master/web/android-version.json">Version publiée</a>
+    </div>
+
+    <section class="download-card" aria-labelledby="save-guide-title">
+      <h2 id="save-guide-title">Sauvegarder et transférer ta partie</h2>
+      <p>Pour une mise à jour, installe la nouvelle version par-dessus l’application existante. Exporte ta partie au préalable pour en garder une copie.</p>
+      <h3>Exporter la sauvegarde</h3>
+      <ol>
+        <li>Dans le jeu où se trouve ta partie, ouvre « Options de la partie » avec la roue dentée.</li>
+        <li>Appuie sur « Exporter la sauvegarde » et conserve le fichier .json.</li>
+        <li>Vérifie que tu retrouves le fichier avant de désinstaller le jeu, d’effacer ses données ou de changer d’appareil.</li>
+      </ol>
+      <h3>Importer une sauvegarde</h3>
+      <ol>
+        <li>Si tu changes d’appareil, copie le fichier .json sur celui où tu veux reprendre la partie.</li>
+        <li>Ouvre le jeu sur l’appareil ou dans le navigateur où tu veux reprendre ta partie.</li>
+        <li>Dans les options, appuie sur « Importer une sauvegarde » et sélectionne le fichier .json exporté.</li>
+      </ol>
+      <p>L’importation remplace la partie ouverte par celle du fichier choisi.</p>
+    </section>
+  </main>
 </body>
 </html>
