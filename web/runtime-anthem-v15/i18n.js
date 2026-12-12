@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-12-transparent-corruption-1';
+import { EN } from './translations-en.js?v=2026-12-12-transparent-corruption-2';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -212,6 +212,7 @@ const PATTERN_ROWS = [
   ["Nouveau besoin : {0} · aucune corruption.","New need: {0} · no corruption."],
   ["{0} · +{1} corruption/min","{0} · +{1} corruption/min"],
   ["Coopératives : −{0} / min · protection {1} %","Cooperatives: −{0} / min · {1}% protection"],
+  ["Institutions citoyennes : −{0} / min · protection {1} %","Civic institutions: −{0} / min · {1}% protection"],
   ["Nouvelle crise économique : +{0} corruption · consulte la caisse.","New economic crisis: +{0} corruption · check public funds."],
   ['Assainissement · {0}/{1} utilisations disponibles aujourd’hui.', 'Clean-up · {0}/{1} uses left today.'],
   ['Il manque {0} en caisse.', 'Public funds are short by {0}.'],
@@ -344,12 +345,12 @@ const PATTERN_ROWS = [
     "⚠ {0} problem underway · public services need support."
   ],
   [
-    "🛡️ Prévention : {0} % par les coopératives (max {1} %) · corruption nouvelle : +{2} /min",
-    "🛡️ Prevention: {0}% through cooperatives (max {1}%) · new corruption: +{2}/min"
+    "🛡️ Prévention : {0} % par les coopératives (max {1} %) + {2} % par les institutions (max 10 %) · corruption nouvelle : +{3} /min",
+    "🛡️ Prevention: {0}% through cooperatives (max {1}%) + {2}% through institutions (max 10%) · new corruption: +{3}/min"
   ],
   [
-    "{0}/{1} · Requis pour certains événements diplomatiques",
-    "{0}/{1} · Required for certain diplomatic events"
+    "{0}/{1} · Requis pour certains événements diplomatiques · 5 % de prévention par établissement",
+    "{0}/{1} · Required for certain diplomatic events · 5% prevention per institution"
   ],
   [
     "{0} besoins collectifs en attente · les équipements demandent du soutien",

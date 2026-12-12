@@ -1,4 +1,4 @@
-import {getCommunismPerMinute,applyCommunismPenalty,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-12-transparent-corruption-1';
+import {getCommunismPerMinute,applyCommunismPenalty,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-12-transparent-corruption-2';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
 // Independent cooperative-world expansion, not part of the 2016 historical engine.

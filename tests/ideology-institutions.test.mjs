@@ -30,13 +30,14 @@ test('two political institution types make passive communism AND passive corrupt
  close(s.communism,before+.35);
  close(s.corruption,4+.60);
 });
-test('unique diplomatic institutions do not passively offset political corruption',()=>{
+test('unique diplomatic institutions prevent 10% of recurring political corruption',()=>{
  const s=ready();
  buyIdeologyInstitution(s,'mobilization');
  buyIdeologyInstitution(s,'institute');
  assert.equal(spendPublicBudget(s,'transparency').ok,true);
  assert.equal(spendPublicBudget(s,'inspectorates').ok,true);
- close(corruptionPerMinute(s),.60);
+ close(corruptionGrossPerMinute(s),.60);
+ close(corruptionPerMinute(s),.54);
  const prev=s.corruption;
  advance(s,NOW+60000);
  assert.ok(s.corruption>prev);

@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-transparent-corruption-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-transparent-corruption-2';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -295,6 +295,9 @@ export const COOPERATIVE_CORRUPTION_PREVENTION=Object.freeze({
  collectivisation:Object.freeze({perUnit:.03,maxUnits:6})
 });
 export const COOPERATIVE_PREVENTION_MAX=.50;
+// Each unique civic institution prevents five percentage points of incoming
+// corruption; even the combined civic and cooperative protection caps at 60%.
+export const CIVIC_PREVENTION_PER_INSTITUTION=.05;
 export function getCooperativePrevention(state){
  if(!state.worldEconomyEnabled)return 0;
  return Math.min(COOPERATIVE_PREVENTION_MAX,Object.entries(COOPERATIVE_CORRUPTION_PREVENTION).reduce(
@@ -303,11 +306,15 @@ export function getCooperativePrevention(state){
 export function getCorruptionBreakdown(state){
  const sources=getCorruptionSources(state);
  const gross=sources.reduce((sum,source)=>sum+source.rate,0);
- // Civic institutions are permanent diplomatic prerequisites, not passive bonuses.
  const cooperativePrevention=getCooperativePrevention(state);
+ const prevention=state.worldEconomyEnabled&&state.transparencyHouses>0?CIVIC_PREVENTION_PER_INSTITUTION:0;
+ const inspectorateReduction=state.worldEconomyEnabled&&state.citizensInspectorates>0?CIVIC_PREVENTION_PER_INSTITUTION:0;
+ const civicPrevention=prevention+inspectorateReduction;
+ const totalPrevention=cooperativePrevention+civicPrevention;
  const cooperativeIntercepted=gross*cooperativePrevention;
- return {sources,gross,prevention:0,inspectorateReduction:0,intercepted:0,cooperativePrevention,
-  cooperativeIntercepted,recovery:0,net:Math.max(0,gross-cooperativeIntercepted)};
+ const intercepted=gross*civicPrevention;
+ return {sources,gross,prevention,inspectorateReduction,intercepted,cooperativePrevention,
+  civicPrevention,totalPrevention,cooperativeIntercepted,recovery:0,net:Math.max(0,gross*(1-totalPrevention))};
 }
 export const corruptionPerMinute=state=>getCorruptionBreakdown(state).net;
 
@@ -372,8 +379,8 @@ export const PUBLIC_PROJECTS=Object.freeze({
  transport:Object.freeze({name:'Développer les transports publics',description:'Améliore durablement les revenus des activités grâce à une meilleure desserte.'}),
  housing:Object.freeze({name:'Construire des logements coopératifs',description:'Protège progressivement les recettes publiques pendant les crises.'}),
  audit:Object.freeze({name:'Contrôle des comptes',description:'Une inspection réduit de 30 % la corruption existante. Une charge revient chaque heure et cinq peuvent être mises en réserve.'}),
- transparency:Object.freeze({name:'Maisons de la transparence',description:'Une seule maison, utile pour résoudre certains événements diplomatiques. Aucun effet passif sur la corruption.'}),
- inspectorates:Object.freeze({name:'Inspections citoyennes',description:'Une seule institution, utile pour résoudre certains événements diplomatiques. Aucun effet passif sur la corruption.'}),
+ transparency:Object.freeze({name:'Maisons de la transparence',description:'Une seule maison, utile pour résoudre certains événements diplomatiques. Réduit de 5 % la corruption générée par minute.'}),
+ inspectorates:Object.freeze({name:'Inspections citoyennes',description:'Une seule institution, utile pour résoudre certains événements diplomatiques. Réduit de 5 % la corruption générée par minute.'}),
  maintenance:Object.freeze({name:'Entretenir les infrastructures',description:'Remet les équipements en état et soulage les tensions économiques.'}),
  needs:Object.freeze({name:'Répondre aux besoins collectifs',description:'Finance les nouveaux besoins issus du développement du pays.'}),
 });

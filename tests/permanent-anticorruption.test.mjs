@@ -6,24 +6,25 @@ import {createState,hydrateState,exportState,advance,publicProjectOffers,spendPu
 const NOW=1700000000000;
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
 const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e9;s.owned.gum=7;return s;};
-test('unique civic institutions cost the original first purchase price and give no passive protection',()=>{
+test('unique civic institutions cost the original first purchase price and prevent 5% each',()=>{
  const s=world(); s.corruption=2;
  const budget=s.publicBudget;
  for(const [project,cost] of [['transparency',480],['inspectorates',700]]){
   assert.equal(publicProjectOffers(s)[project].cost,cost);
   assert.equal(spendPublicBudget(s,project).ok,true);
   assert.equal(spendPublicBudget(s,project).reason,'locked');
+  close(getCorruptionBreakdown(s).civicPrevention,project==='transparency'?.05:.10);
  }
  assert.equal(s.publicBudget,budget-1180);
  assert.equal(s.transparencyHouses,1);
  assert.equal(s.citizensInspectorates,1);
  const b=getCorruptionBreakdown(s);
- close(b.prevention,0); close(b.inspectorateReduction,0);
- close(b.net,.7);
+ close(b.prevention,.05); close(b.inspectorateReduction,.05);
+ close(b.civicPrevention,.10); close(b.intercepted,.07); close(b.net,.63);
  advance(s,NOW+60000);
- close(s.corruption,2+.7);
+ close(s.corruption,2+.63);
  const restored=hydrateState(exportState(s,NOW+60000),NOW+120000);
- close(restored.corruption,2+2*.7);
+ close(restored.corruption,2+2*.63);
  assert.equal(restored.transparencyHouses,1);
  assert.equal(restored.citizensInspectorates,1);
 });
@@ -46,8 +47,18 @@ test('public budget cards and integrity status are wired through the live UI',()
  assert.match(html,/id="public-project-transparency"/);
  assert.match(html,/id="public-project-inspectorates"/);
  assert.match(html,/id="public-integrity-status"/);
- assert.match(html,/Aucun effet passif sur la corruption/);
+ assert.match(html,/Réduit de 5 % la corruption générée par minute/);
  assert.match(app,/Requis pour certains événements diplomatiques/);
  assert.match(app,/stats.corruptionBreakdown/);
  assert.match(app,/for\(const project of \['services','solidarity','crisis','transport','housing','audit','maintenance','needs','transparency','inspectorates'\]\)/);
+});
+
+test('civic prevention is capped at 10% even with legacy counts and total protection cannot exceed 60%',()=>{
+ const s=world();s.owned.grocery=1000;s.owned.canning=1000;s.owned.collectivisation=1000;
+ s.transparencyHouses=9;s.citizensInspectorates=9;
+ const b=getCorruptionBreakdown(s);
+ close(b.cooperativePrevention,.50);close(b.civicPrevention,.10);
+ close(b.totalPrevention,.60);close(b.net,.28);
+ s.owned.gum=0;s.corruption=7;
+ advance(s,NOW+60000);close(s.corruption,7);
 });

@@ -23,7 +23,7 @@ function checkSources(s,gross){
  const b=getCorruptionBreakdown(s);
  close(b.gross,gross);
  close(b.sources.reduce((sum,r)=>sum+r.rate,0),gross);
- close(b.net,gross*(1-b.cooperativePrevention));
+ close(b.net,gross*(1-b.totalPrevention));
  assert.deepEqual(b.sources,getCorruptionSources(s));
  for(const source of b.sources){
   assert.ok(source.name); assert.ok(source.rate>0);
