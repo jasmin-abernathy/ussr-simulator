@@ -33,6 +33,8 @@ test('cooperative groceries, canneries and collectivisation offer distinct perma
 test('per-type limits and overall cap prevent making all new corruption vanish',()=>{
  const s=world();
  s.owned.grocery=10000;s.owned.canning=10000;s.owned.collectivisation=10000;
+ close(corruptionGrossPerMinute(s),0);
+ s.owned.gum=10;
  close(getCooperativePrevention(s),COOPERATIVE_PREVENTION_MAX);
  close(COOPERATIVE_PREVENTION_MAX,.50);
  close(COOPERATIVE_CORRUPTION_PREVENTION.grocery.maxUnits,10);

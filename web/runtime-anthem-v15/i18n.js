@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-12-clean-matches-1';
+import { EN } from './translations-en.js?v=2026-12-12-transparent-corruption-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -205,6 +205,14 @@ export const COUNTRY_EN = Object.freeze({
   "Vanuatu": "Vanuatu"
 });
 const PATTERN_ROWS = [
+  ["Crise diplomatique : {0} · +{1} corruption/min. Consulte l’onglet Monde.","Diplomatic crisis: {0} · +{1} corruption/min. Check the World tab."],
+  ["⚠ Ce besoin non financé : +{0} corruption/min.","⚠ This unfunded need: +{0} corruption/min."],
+  ["Tous les besoins en attente : +{0} corruption/min (brute).","All pending needs: +{0} gross corruption/min."],
+  ["Nouveau besoin : {0} · +{1} corruption/min tant qu’il reste en attente.","New need: {0} · +{1} corruption/min while pending."],
+  ["Nouveau besoin : {0} · aucune corruption.","New need: {0} · no corruption."],
+  ["{0} · +{1} corruption/min","{0} · +{1} corruption/min"],
+  ["Coopératives : −{0} / min · protection {1} %","Cooperatives: −{0} / min · {1}% protection"],
+  ["Nouvelle crise économique : +{0} corruption · consulte la caisse.","New economic crisis: +{0} corruption · check public funds."],
   ['Assainissement · {0}/{1} utilisations disponibles aujourd’hui.', 'Clean-up · {0}/{1} uses left today.'],
   ['Il manque {0} en caisse.', 'Public funds are short by {0}.'],
   ['Coût {0}.', 'Costs {0}.'],
@@ -236,8 +244,8 @@ const PATTERN_ROWS = [
     "+{0} communism on purchase · slow, continuous progress"
   ],
   [
-    "Anciennes agences de propagande : ×{0} · effets conservés dans ta sauvegarde",
-    "Legacy propaganda agencies: ×{0} · effects retained in your save"
+    "Anciennes agences de propagande : ×{0} · +{1} corruption/min au total",
+    "Legacy propaganda agencies: ×{0} · +{1} total corruption/min"
   ],
   [
     "🛡️ −{0} % de corruption nouvelle par établissement · protection actuelle : {1} % (jusqu'à {2} établissements)",

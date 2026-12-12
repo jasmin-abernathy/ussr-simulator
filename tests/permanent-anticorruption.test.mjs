@@ -5,7 +5,7 @@ import {createState,hydrateState,exportState,advance,publicProjectOffers,spendPu
  corruptionPerMinute,corruptionGrossPerMinute,getCorruptionBreakdown} from '../web/runtime-anthem-v15/engine.js';
 const NOW=1700000000000;
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
-const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e9;s.owned.beer=12;return s;};
+const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e9;s.owned.gum=7;return s;};
 test('unique civic institutions cost the original first purchase price and give no passive protection',()=>{
  const s=world(); s.corruption=2;
  const budget=s.publicBudget;
@@ -19,11 +19,11 @@ test('unique civic institutions cost the original first purchase price and give 
  assert.equal(s.citizensInspectorates,1);
  const b=getCorruptionBreakdown(s);
  close(b.prevention,0); close(b.inspectorateReduction,0);
- close(b.net,.72);
+ close(b.net,.7);
  advance(s,NOW+60000);
- close(s.corruption,2+.72);
+ close(s.corruption,2+.7);
  const restored=hydrateState(exportState(s,NOW+60000),NOW+120000);
- close(restored.corruption,2+2*.72);
+ close(restored.corruption,2+2*.7);
  assert.equal(restored.transparencyHouses,1);
  assert.equal(restored.citizensInspectorates,1);
 });

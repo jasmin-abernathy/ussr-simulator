@@ -27,13 +27,14 @@ test('public-service needs emerge as the economy grows after sustained activity'
  assert.equal(generatePublicNeed(s,NOW+901000),false);
  assert.equal(s.publicNeedsPending,1);
 });
-test('unfunded needs strain the public treasury and allow some additional corruption',()=>{
+test('ordinary unfunded needs strain the public treasury without corruption',()=>{
  const s=build();
  const taxes=getBusinessEconomy(s).taxesCollectedPerSecond;
  const corruption=corruptionPerMinute(s);
  s.publicNeedsPending=2;
  close(getBusinessEconomy(s).taxesCollectedPerSecond,taxes*.92);
- close(corruptionPerMinute(s),corruption+.12);
+ close(corruptionPerMinute(s),corruption);
+ assert.equal(publicProjectOffers(s).needs.pendingCorruptionPerMinute,0);
  const cash=s.cash,spent=s.publicSpent;
  const offer=publicProjectOffers(s).needs;
  assert.equal(spendPublicBudget(s,'needs').ok,true);
@@ -85,6 +86,29 @@ test('new needs card stays hidden until required and uses real public budget act
  assert.match(html,/id="public-needs-card" hidden/);
  assert.match(html,/id="public-project-needs"/);
  assert.match(app,/public-needs-card/);
- assert.match(app,/publicNeedsCreated/);
+ assert.match(app,/lastDisplayedNeeds/);
+ assert.match(app,/pendingCorruptionPerMinute/);
+ assert.match(html,/id="public-needs-risk"/);
  assert.match(css,/\.public-project\[hidden\]/);
+});
+
+test('only emergency procurement needs produce the displayed corruption while pending',()=>{
+ const s=build();s.publicNeedsResolved=2;s.publicNeedsPending=2;
+ const needs=()=>publicProjectOffers(s).needs;
+ assert.equal(needs().name,PUBLIC_NEED_TYPES[2].name);
+ close(needs().corruptionPerMinute,.06);
+ close(needs().pendingCorruptionPerMinute,.12);
+ close(corruptionPerMinute(s),.12);
+ advance(s,NOW+60000);close(s.corruption,.12);
+ assert.equal(spendPublicBudget(s,'needs',NOW+60000).ok,true);
+ close(needs().pendingCorruptionPerMinute,.06);
+ close(corruptionPerMinute(s),.06);
+ const restored=hydrateState(exportState(s,NOW+60000),NOW+120000);
+ close(restored.corruption,.18);
+ assert.equal(spendPublicBudget(s,'needs',NOW+60000).ok,true);
+ close(corruptionPerMinute(s),0);
+ assert.equal(needs().pending,0);
+ s.publicNeedsResolved=3;s.publicNeedsPending=3;
+ assert.deepEqual(needs().pendingDetails.map(n=>n.corruptionPerMinute),[.06,0,0]);
+ close(corruptionPerMinute(s),.06);
 });

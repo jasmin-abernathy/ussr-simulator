@@ -56,7 +56,7 @@ test('all levels are required and resolving a saved crisis stops its corruption 
   assert.equal(resolveDiplomaticCrisis(reopened, reopened.lastUpdate, firstRoll), false);
   assert.equal(reopened.owned.dissidence, 1);
   assert.equal(reopened.publicServicesLevel, 1);
-  assert.equal(corruptionGrossPerMinute(reopened), .06);
+  assert.equal(corruptionGrossPerMinute(reopened), 0);
   assert.equal(reopened.diplomacy.nextAt, reopened.lastUpdate + 20 * minute);
 
   const next = hydrateState(exportState(reopened, reopened.lastUpdate), reopened.diplomacy.nextAt);

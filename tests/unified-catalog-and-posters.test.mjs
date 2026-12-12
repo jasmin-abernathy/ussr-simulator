@@ -17,7 +17,7 @@ test('posters award communism and increase corruption without reducing political
  assert.equal(s.communism,before+10);
  assert.equal(s.corruption,2);
  close(getCommunismPerMinute(s),.1);
- close(corruptionGrossPerMinute(s),.16);
+ close(corruptionGrossPerMinute(s),.1);
 });
 test('existing poster ownership and historical propaganda agencies retain their saved benefits',()=>{
  const s=ready();
@@ -27,7 +27,7 @@ test('existing poster ownership and historical propaganda agencies retain their 
  assert.equal(loaded.owned.posters,1);
  assert.equal(loaded.propagandaAgencies,2);
  close(getCommunismPerMinute(loaded),.2);
- close(corruptionGrossPerMinute(loaded),.4);
+ close(corruptionGrossPerMinute(loaded),.34);
 });
 test('five sensitive investments are distributed across responsive activity catalogue pages',()=>{
  const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');

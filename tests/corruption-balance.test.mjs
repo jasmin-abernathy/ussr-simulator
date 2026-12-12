@@ -7,15 +7,15 @@ import {
 import {getUSImportOffer,getBureaucracyOffer,getBilateralOffer,createWorld,chooseCountry} from '../web/runtime-anthem-v15/world.js';
 const fresh=()=>{const s=createState(1700000000000);s.worldEconomyEnabled=true;s.publicBudget=1e7;return s;};
 const close=(value,expected)=>assert.ok(Math.abs(value-expected)<1e-8,`${value} != ${expected}`);
-test('match factories are exempt, while other shops retain structural corruption',()=>{
+test('ordinary businesses are exempt while explicitly risky businesses retain corruption',()=>{
  const state=fresh();
  close(corruptionPerMinute(state),0);
  state.owned.matches=16;
  close(corruptionPerMinute(state),0);
  state.owned.beer=16;
- close(corruptionPerMinute(state),.96);
+ close(corruptionPerMinute(state),0);
  state.owned.gum=2;
- close(corruptionPerMinute(state),1.28);
+ close(corruptionPerMinute(state),.2);
 });
 test('sensitive contracts add appreciable corruption but never repeat purchase penalties each minute',()=>{
  const state=fresh();

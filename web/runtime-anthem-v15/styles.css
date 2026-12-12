@@ -4006,3 +4006,14 @@ button[data-screen].needs-attention::after {
 }
 .activity-list > .special-activity-card.unified-investment-card .investment-stats > .activity-metric.activity-metric-tax strong,
 .activity-list > .special-activity-card.unified-investment-card .investment-stats > .activity-metric.activity-metric-gross strong{color:#3b332d;}
+
+/* Corruption details reuse the current theme and remain readable on mobile. */
+.corruption-details{margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.corruption-details summary{cursor:pointer;font-weight:600;list-style-position:inside}
+.corruption-details summary strong{margin-left:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.corruption-details p{margin:8px 0 0}
+.corruption-details ul{margin:8px 0 0;padding:0;list-style:none}
+.corruption-details li{display:flex;gap:12px;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
+.corruption-details li strong{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.corruption-details .corruption-event-note{font-size:12px;color:var(--muted)}
+.corruption-details [hidden]{display:none!important}

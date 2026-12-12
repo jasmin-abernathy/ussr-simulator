@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-clean-matches-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-transparent-corruption-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -248,20 +248,42 @@ export const applyCommunismPenalty=(state,points)=>{
  return lost;
 };
 export const PASSIVE_CORRUPTION_RATIO=.05;
-/** Commercial expansion requires oversight; basic match factories are exempt from structural corruption. */
-export const STRUCTURAL_CORRUPTION_PER_BUSINESS=.06;
+/** Corruption only comes from explicit risks and announced diplomatic crises.
+ * Ordinary activities and ordinary public needs never contribute hidden penalties. */
+export const SENSITIVE_CORRUPTION=Object.freeze({
+ imports:Object.freeze({onPurchase:5,perMinute:.15}),
+ bureaucracy:Object.freeze({onPurchase:2,perMinute:.09}),
+ propaganda:Object.freeze({onPurchase:3,perMinute:.12}),
+ bilateral:Object.freeze({onPurchase:4,perMinute:.10}),
+});
+export const ECONOMIC_CRISIS_CORRUPTION=1;
 export const RESALE_RATE=.40;
 export const getActivityCorruptionRate=id=>(CORRUPTION_PURCHASE[id]||0)*PASSIVE_CORRUPTION_RATIO;
-export const corruptionGrossPerMinute = state =>
-  (state.worldEconomyEnabled?Object.entries(CORRUPTION_PURCHASE).reduce(
-    (sum,[id,risk])=>sum+(state.owned[id]||0)*risk*PASSIVE_CORRUPTION_RATIO,0):0)+
-  (state.worldEconomyEnabled?Math.min(18,Object.entries(state.owned||{}).reduce((sum,[id,count])=>sum+(id!=='matches'&&count>0&&ACTIVITIES.some(activity=>activity.id===id)?count:0),0)*STRUCTURAL_CORRUPTION_PER_BUSINESS):0)+
-  (state.usCapitalist!==false?(state.importsOwned||0)*.15:0)+
-  (state.bureaucracyOffices||0)*.09+
-  (state.propagandaAgencies||0)*.12+
-  (state.worldEconomyEnabled?(state.mobilizationHouses||0)*.18+(state.ideologyInstitutes||0)*.42:0)+
-  (state.bilateralAgreements||0)*.10+
-  (state.worldEconomyEnabled?(state.publicNeedsPending||0)*.06+diplomaticCorruptionPerMinute(state):0);
+/** The UI and simulation use the same list of gross, active sources. */
+export function getCorruptionSources(state){
+ const sources=[];
+ const add=(id,name,count,perMinute)=>{
+  const rate=(count||0)*perMinute;
+  if(rate>0)sources.push({id,name,count,perMinute,rate});
+ };
+ if(state.worldEconomyEnabled){
+  for(const id of Object.keys(CORRUPTION_PURCHASE))
+   add(id,BY_ID.get(id).item.name,state.owned[id],getActivityCorruptionRate(id));
+  for(const [id,rule] of Object.entries(IDEOLOGY_INSTITUTIONS))
+   add(id,rule.name,state[rule.field],rule.corruptionPerMinute);
+  for(const need of getPendingPublicNeeds(state))
+   add('public-need-'+need.index,need.name,1,need.corruptionPerMinute);
+  const crisis=diplomaticScenariosById.get(state.diplomacy?.activeId);
+  if(crisis)add(crisis.id,crisis.name,1,crisis.corruptionPerMinute);
+ }
+ if(state.usCapitalist!==false)
+  add('imports','Importations américaines',state.importsOwned,SENSITIVE_CORRUPTION.imports.perMinute);
+ add('bureaucracy','Agents publics corrompus',state.bureaucracyOffices,SENSITIVE_CORRUPTION.bureaucracy.perMinute);
+ add('propaganda','Anciennes agences de propagande',state.propagandaAgencies,SENSITIVE_CORRUPTION.propaganda.perMinute);
+ add('bilateral','Accords bilatéraux capitalistes',state.bilateralAgreements,SENSITIVE_CORRUPTION.bilateral.perMinute);
+ return sources;
+}
+export const corruptionGrossPerMinute=state=>getCorruptionSources(state).reduce((sum,source)=>sum+source.rate,0);
 /** Cooperative businesses mitigate new corruption rather than erasing the
  * historical stock. Diminishing returns cap each category; the three types
  * together cannot prevent more than 50% of new corruption.
@@ -279,11 +301,12 @@ export function getCooperativePrevention(state){
   (sum,[id,rule])=>sum+Math.min(rule.maxUnits,Math.max(0,state.owned?.[id]||0))*rule.perUnit,0));
 }
 export function getCorruptionBreakdown(state){
- const gross=corruptionGrossPerMinute(state);
+ const sources=getCorruptionSources(state);
+ const gross=sources.reduce((sum,source)=>sum+source.rate,0);
  // Civic institutions are permanent diplomatic prerequisites, not passive bonuses.
  const cooperativePrevention=getCooperativePrevention(state);
  const cooperativeIntercepted=gross*cooperativePrevention;
- return {gross,prevention:0,inspectorateReduction:0,intercepted:0,cooperativePrevention,
+ return {sources,gross,prevention:0,inspectorateReduction:0,intercepted:0,cooperativePrevention,
   cooperativeIntercepted,recovery:0,net:Math.max(0,gross-cooperativeIntercepted)};
 }
 export const corruptionPerMinute=state=>getCorruptionBreakdown(state).net;
@@ -309,11 +332,19 @@ export function getCommunismPerMinute(state){
  * minimum separation and no retroactive backlog for existing saves.
  */
 export const PUBLIC_NEED_TYPES=Object.freeze([
- Object.freeze({name:'Renforcer les centres de santé',detail:'Les nouveaux quartiers ont besoin de soins accessibles.'}),
- Object.freeze({name:'Ouvrir des écoles de quartier',detail:'Le développement des activités demande davantage de places et de personnel.'}),
- Object.freeze({name:'Moderniser les réseaux d’eau',detail:'La production croissante sollicite les équipements collectifs.'}),
- Object.freeze({name:'Renforcer les services de proximité',detail:'Les habitants ont besoin d’accéder aux services essentiels.'}),
+ Object.freeze({name:'Renforcer les centres de santé',detail:'Les nouveaux quartiers ont besoin de soins accessibles.',corruptionPerMinute:0}),
+ Object.freeze({name:'Ouvrir des écoles de quartier',detail:'Le développement des activités demande davantage de places et de personnel.',corruptionPerMinute:0}),
+ Object.freeze({name:'Moderniser les réseaux d’eau',detail:'La production croissante sollicite les équipements collectifs. Les marchés d’urgence favorisent les abus.',corruptionPerMinute:.06}),
+ Object.freeze({name:'Renforcer les services de proximité',detail:'Les habitants ont besoin d’accéder aux services essentiels. Les contrats d’urgence favorisent les abus.',corruptionPerMinute:.06}),
 ]);
+/** Pending requests are a FIFO queue; derive each type from the number already funded. */
+export function getPendingPublicNeeds(state){
+ const first=(state.publicNeedsResolved||0)%PUBLIC_NEED_TYPES.length;
+ return Array.from({length:Math.min(3,state.publicNeedsPending||0)},(_,i)=>{
+  const index=(first+i)%PUBLIC_NEED_TYPES.length;
+  return {index,...PUBLIC_NEED_TYPES[index]};
+ });
+}
 export const PUBLIC_NEED_COOLDOWN_MS=15*60*1000;
 export function getPublicNeedScore(state){
  const finances=getBusinessEconomy(state);
@@ -400,6 +431,7 @@ export function publicProjectOffers(state,now=Date.now()){
  const pending=state.crisesPending||0;
  const budget=state.publicBudget||0;
  const needs=state.publicNeedsPending||0;
+ const pendingNeeds=getPendingPublicNeeds(state);
  const needType=PUBLIC_NEED_TYPES[(state.publicNeedsResolved||0)%PUBLIC_NEED_TYPES.length];
  const offers={
   services:{...PUBLIC_PROJECTS.services,level:services,cost:Math.ceil(25*1.6**services),maxLevel:caps.services,locked:services>=caps.services,fullyDeveloped:caps.services===PUBLIC_PROGRAM_CAPS.services.hard},
@@ -411,7 +443,7 @@ export function publicProjectOffers(state,now=Date.now()){
   transparency:{...PUBLIC_PROJECTS.transparency,level:Math.min(1,state.transparencyHouses||0),maxLevel:integrityCaps.transparency,cost:480,locked:(state.transparencyHouses||0)>=integrityCaps.transparency,fullyDeveloped:true},
   inspectorates:{...PUBLIC_PROJECTS.inspectorates,level:Math.min(1,state.citizensInspectorates||0),maxLevel:integrityCaps.inspectorates,cost:700,locked:(state.citizensInspectorates||0)>=integrityCaps.inspectorates,fullyDeveloped:true},
   maintenance:{...PUBLIC_PROJECTS.maintenance,cost:Math.ceil(160+Math.min(900,(state.taxSteps||0)/30+(state.productionSteps||0)/40)),locked:(state.taxSteps||0)<250&&(state.productionSteps||0)<250},
-  needs:{...PUBLIC_PROJECTS.needs,name:needType.name,description:needType.detail,pending:needs,
+  needs:{...PUBLIC_PROJECTS.needs,name:needType.name,description:needType.detail,pending:needs,corruptionPerMinute:needType.corruptionPerMinute,pendingDetails:pendingNeeds,pendingCorruptionPerMinute:pendingNeeds.reduce((sum,need)=>sum+need.corruptionPerMinute,0),
    cost:Math.ceil(150+Math.min(5000,((state.publicNeedsResolved||0)+1)*65+getPublicNeedScore(state)*25)),locked:needs===0},
  };
  for(const offer of Object.values(offers))offer.available=!offer.locked&&budget>=offer.cost;
@@ -451,7 +483,7 @@ export function spendPublicBudget(state,project,now=Date.now()){
  }
  if(project==='crisis'){
   state.crisesPending=Math.max(0,state.crisesPending-1);
-  state.corruption=Math.max(0,(state.corruption||0)-1);
+  state.corruption=Math.max(0,(state.corruption||0)-ECONOMIC_CRISIS_CORRUPTION);
  }
  return {ok:true,spent:offer.cost,project};
 }
@@ -641,7 +673,7 @@ export function buyIdeologyInstitution(state,id){
 export function getPropagandaOffer(state){
  const count=state.propagandaAgencies||0;
  const cost=Math.round(2500*Math.pow(1.35,count));
- return {count,cost,corruptionOnPurchase:3,corruptionPerMinute:.12,communismPenalty:3,
+ return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.propaganda.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.propaganda.perMinute,communismPenalty:3,
    communismPerMinute:.05,available:state.worldEconomyEnabled&&count<1000&&state.communism>=40&&state.cash>=cost};
 }
 export function buyPropagandaAgency(state){
@@ -746,7 +778,7 @@ export function advance(state, now = Date.now()) {
             state.crisesGenerated=cap((state.crisesGenerated||0)+1,Number.MAX_SAFE_INTEGER);
             if(state.crisesPending<3){
               state.crisesPending++;
-              state.corruption=Math.min(1e6,(state.corruption||0)+1);
+              state.corruption=Math.min(1e6,(state.corruption||0)+ECONOMIC_CRISIS_CORRUPTION);
               result.crisesCreated++;
             }
           }
@@ -946,9 +978,6 @@ export function resolveDiplomaticCrisis(state, now = Date.now(), random = Math.r
   return true;
 }
 
-function diplomaticCorruptionPerMinute(state) {
-  return diplomaticScenariosById.get(state.diplomacy?.activeId)?.corruptionPerMinute ?? 0;
-}
 
 /** Informational milestones; they do not change balance or grant hidden rewards. */
 export function getGoals(state) {
