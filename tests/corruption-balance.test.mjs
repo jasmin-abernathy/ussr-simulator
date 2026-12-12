@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- createState,hydrateState,exportState,corruptionPerMinute,
+ createState,hydrateState,exportState,corruptionPerMinute,advance,clickProduce,
  publicProjectOffers,spendPublicBudget,
 } from '../web/runtime-anthem-v15/engine.js';
 import {getUSImportOffer,getBureaucracyOffer,getBilateralOffer,createWorld,chooseCountry} from '../web/runtime-anthem-v15/world.js';
 const fresh=()=>{const s=createState(1700000000000);s.worldEconomyEnabled=true;s.publicBudget=1e7;return s;};
 const close=(value,expected)=>assert.ok(Math.abs(value-expected)<1e-8,`${value} != ${expected}`);
-test('ordinary shops steadily accrue structural corruption, even when legally operated',()=>{
+test('match factories are exempt, while other shops retain structural corruption',()=>{
  const state=fresh();
  close(corruptionPerMinute(state),0);
  state.owned.matches=16;
+ close(corruptionPerMinute(state),0);
+ state.owned.beer=16;
  close(corruptionPerMinute(state),.96);
  state.owned.gum=2;
  close(corruptionPerMinute(state),1.28);
@@ -39,5 +41,17 @@ test('old saves keep holdings and acquire safe defaults for audit history',()=>{
  const loaded=hydrateState(saved,1700000000000);
  assert.equal(loaded.corruptionAudits,0);
  assert.equal(loaded.owned.matches,4);
- close(corruptionPerMinute(loaded),.24);
+ close(corruptionPerMinute(loaded),0);
+});
+
+test('match-only economy has no passive or manual corruption before independent events',()=>{
+ const now=1700000000000;
+ for(const count of [1,5,18,100]){
+  const s=fresh();s.owned.matches=count;s.communism=100;s.corruption=10;
+  for(let i=0;i<100;i++)clickProduce(s,{anthemPlaying:true});
+  close(s.corruption,10);close(s.communism,100);
+  advance(s,now+60000);close(s.corruption,10);
+  const restored=hydrateState(exportState(s,now+60000),now+120000);
+  close(restored.corruption,10);close(corruptionPerMinute(restored),0);
+ }
 });

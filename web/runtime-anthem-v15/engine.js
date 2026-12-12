@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-wave-progression-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-clean-matches-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -248,14 +248,14 @@ export const applyCommunismPenalty=(state,points)=>{
  return lost;
 };
 export const PASSIVE_CORRUPTION_RATIO=.05;
-/** Even lawful commercial expansion requires oversight: rising activity raises structural risk. */
+/** Commercial expansion requires oversight; basic match factories are exempt from structural corruption. */
 export const STRUCTURAL_CORRUPTION_PER_BUSINESS=.06;
 export const RESALE_RATE=.40;
 export const getActivityCorruptionRate=id=>(CORRUPTION_PURCHASE[id]||0)*PASSIVE_CORRUPTION_RATIO;
 export const corruptionGrossPerMinute = state =>
   (state.worldEconomyEnabled?Object.entries(CORRUPTION_PURCHASE).reduce(
     (sum,[id,risk])=>sum+(state.owned[id]||0)*risk*PASSIVE_CORRUPTION_RATIO,0):0)+
-  (state.worldEconomyEnabled?Math.min(18,Object.entries(state.owned||{}).reduce((sum,[id,count])=>sum+(count>0&&ACTIVITIES.some(activity=>activity.id===id)?count:0),0)*STRUCTURAL_CORRUPTION_PER_BUSINESS):0)+
+  (state.worldEconomyEnabled?Math.min(18,Object.entries(state.owned||{}).reduce((sum,[id,count])=>sum+(id!=='matches'&&count>0&&ACTIVITIES.some(activity=>activity.id===id)?count:0),0)*STRUCTURAL_CORRUPTION_PER_BUSINESS):0)+
   (state.usCapitalist!==false?(state.importsOwned||0)*.15:0)+
   (state.bureaucracyOffices||0)*.09+
   (state.propagandaAgencies||0)*.12+

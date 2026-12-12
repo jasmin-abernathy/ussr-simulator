@@ -5,7 +5,7 @@ import {createState,hydrateState,exportState,advance,publicProjectOffers,spendPu
  corruptionPerMinute,corruptionGrossPerMinute,getCorruptionBreakdown} from '../web/runtime-anthem-v15/engine.js';
 const NOW=1700000000000;
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
-const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e9;s.owned.matches=12;return s;};
+const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e9;s.owned.beer=12;return s;};
 test('unique civic institutions cost the original first purchase price and give no passive protection',()=>{
  const s=world(); s.corruption=2;
  const budget=s.publicBudget;

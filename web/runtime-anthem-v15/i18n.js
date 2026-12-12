@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-12-wave-progression-1';
+import { EN } from './translations-en.js?v=2026-12-12-clean-matches-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
