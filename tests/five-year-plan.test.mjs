@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES } from '../web/runtime-anthem-v15/game-data.js';
 import {
-  advance, buyActivity, claimPlan, createState, exportState, getStats, hydrateState, startPlan,
+  advance, applyCommunismPenalty, claimPlan, createState, exportState, getStats, hydrateState, startPlan,
 } from '../web/runtime-anthem-v15/engine.js';
 
 const now = 1700000000000;
@@ -14,7 +14,7 @@ test('a plan stays available below the launch threshold after a political penalt
   state.communism = RULES.planUnlock;
 
   assert.deepEqual(startPlan(state, now), { ok: true, durationMs: RULES.planDurationMs });
-  assert.equal(buyActivity(state, 'gum').ok, true);
+  assert.equal(applyCommunismPenalty(state, 1), 1);
   assert.equal(state.communism, RULES.planUnlock - 1);
   assert.equal(getStats(state).plan.unlocked, true);
 

@@ -1,13 +1,13 @@
-const APP_VERSION='2026-12-12-transparent-corruption-2';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-12-transparent-corruption-2';
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-transparent-corruption-2';
+const APP_VERSION='2026-12-12-mixed-politics-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-12-mixed-politics-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-mixed-politics-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
-  clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityCorruptionRate, CORRUPTION_PURCHASE, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, COMMUNISM_PURCHASE_PENALTY, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
+  clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityPoliticalOffer, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-12-transparent-corruption-2';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-12-12-transparent-corruption-2';
+} from './engine.js?v=2026-12-12-mixed-politics-1';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-12-12-mixed-politics-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -169,8 +169,8 @@ function refreshConversionTargets(select,sourceId){
    const activity=getActivity(state,id);
    const option=document.createElement('option');
    option.value=id;
-   const risk=getActivityCorruptionRate(id);
-   option.textContent=risk>0?t(`${activity.name} · +${formatCorruptionRate(risk)} corruption/min`):t(activity.name);
+   const political=getActivityPoliticalOffer(state,id);
+   option.textContent=political.corruptionPerMinute>0?t(`${activity.name} · +${formatCorruptionRate(political.communismPerMinute)} communisme/min · +${formatCorruptionRate(political.corruptionPerMinute)} corruption/min`):t(activity.name);
    fragment.append(option);
  }
  select.replaceChildren(fragment);
@@ -179,6 +179,17 @@ function refreshConversionTargets(select,sourceId){
 }
 // Sensitive investments share the exact same metric components as the historic
 // activity catalogue. All existing IDs and action nodes are preserved.
+function politicalBenefitText(offer){
+ return `+${formatCorruptionRate(offer.communismOnPurchase)} communisme à l’achat · +${formatCorruptionRate(offer.communismPerMinute)} communisme/min par établissement`;
+}
+function politicalRiskText(offer){
+ return offer.corruptionOnPurchase||offer.corruptionPerMinute
+  ? `⚠ Corruption : +${formatCorruptionRate(offer.corruptionOnPurchase)} à l’achat, puis +${formatCorruptionRate(offer.corruptionPerMinute)}/min par établissement.`
+  : 'Aucune corruption.';
+}
+function investmentPoliticalText(offer){
+ return t(politicalBenefitText(offer))+' · '+t(politicalRiskText(offer));
+}
 function investmentMetric(label,id,extraClass='') {
   const box=document.createElement('span');
   box.className='activity-metric '+extraClass;
@@ -388,27 +399,24 @@ function renderActivities() {
         metric('Taxe',`${rate?.taxRate??0} %`,'activity-metric-tax'),
         metric('Trésorerie / s',money(rate?.treasuryPerSecond??0),'activity-metric-net'),
       );
-      const politicalPenalty=state.worldEconomyEnabled?(COMMUNISM_PURCHASE_PENALTY[item.id]||0):0;
-      if(Object.hasOwn(CORRUPTION_PURCHASE,item.id)){
-        const risk=document.createElement('span');
-        risk.className='activity-corruption';
-        const corruption=CORRUPTION_PURCHASE[item.id];
-        const perMinute=getActivityCorruptionRate(item.id);
-        risk.textContent=t(politicalPenalty
-          ? `⚠ À l’achat : −${format(politicalPenalty)} communisme · +${format(corruption)} corruption. Ensuite +${formatCorruptionRate(perMinute)} corruption/min.`
-          : `⚠ Corruption : +${format(corruption)} à l’achat, puis +${formatCorruptionRate(perMinute)}/min.`);
-        refs.effects.append(risk);
-      }
-      if(item.effects.communism&&!politicalPenalty){
+      const political=getActivityPoliticalOffer(state,item.id);
+      if(political.communismOnPurchase||political.communismPerMinute){
         const communism=document.createElement('span');
         communism.className='activity-communism';
-        communism.textContent=t(`+${format(item.effects.communism)} communisme à l’achat · progression lente et continue`);
+        communism.textContent=t(politicalBenefitText(political));
         refs.effects.append(communism);
+      }
+      if(political.corruptionOnPurchase||political.corruptionPerMinute){
+        const risk=document.createElement('span');
+        risk.className='activity-corruption';
+        risk.textContent=t(politicalRiskText(political));
+        refs.effects.append(risk);
       }
       if(item.id==='posters'&&(state.propagandaAgencies||0)>0){
         const legacy=document.createElement('span');
         legacy.className='activity-legacy-note';
-        legacy.textContent=t(`Anciennes agences de propagande : ×${integer.format(state.propagandaAgencies)} · +${formatCorruptionRate(getPropagandaOffer(state).corruptionPerMinute*state.propagandaAgencies)} corruption/min au total`);
+        const offer=getPropagandaOffer(state);
+        legacy.textContent=t(`Anciennes agences de propagande : ×${integer.format(state.propagandaAgencies)} · +${formatCorruptionRate(offer.communismPerMinute*state.propagandaAgencies)} communisme/min · +${formatCorruptionRate(offer.corruptionPerMinute*state.propagandaAgencies)} corruption/min au total`);
         refs.effects.append(legacy);
       }
       if(!rate){
@@ -670,7 +678,7 @@ function render() {
   setText($('import-net'),money(importRate.treasuryPerSecond));
   $('import-risk')?.classList.toggle('activity-communism',!offer.capitalist);
   $('import-risk')?.classList.toggle('activity-corruption',offer.capitalist);
-  setText($('import-risk'),offer.capitalist?'⚠ À l’achat : −5 communisme · +5 corruption. Ensuite +0,15 corruption/min par importation.':'Échanges apaisés avec les États-Unis.');
+  setText($('import-risk'),investmentPoliticalText(offer));
   if($('import-buy')){
     $('import-buy').disabled=!canWrite||!offer.available;
     setInvestmentPurchase($('import-buy'),state.communism<150?'Verrouillé':'Acheter',offer.cost);
@@ -686,7 +694,7 @@ function render() {
       'Aucune importation à transformer');
   }
   const bureau=getBureaucracyOffer(state);
-  setText($('bureaucracy-risk'),'⚠ À l’achat : −4 communisme · +2 corruption. Ensuite +0,09 corruption/min par groupe.');
+  setText($('bureaucracy-risk'),investmentPoliticalText(bureau));
   setText($('bureaucracy-agents'),integer.format(bureau.count*5));
   setText($('bureaucracy-gain'),'+2 %');
   setText($('bureaucracy-owned'),`×${integer.format(bureau.count)}`);
@@ -695,7 +703,7 @@ function render() {
     setInvestmentPurchase($('bureaucracy-buy'),state.communism<25?'Verrouillé':'Renforcer',bureau.cost);
   }
   const propaganda=getPropagandaOffer(state);
-  setText($('propaganda-risk'),'⚠ Corruption accrue · −3 communisme à l’achat');
+  setText($('propaganda-risk'),investmentPoliticalText(propaganda));
   setText($('propaganda-owned'),`${propaganda.count} agence${propaganda.count>1?'s':''}`);
   if($('propaganda-buy')){
     $('propaganda-buy').disabled=!canWrite||!propaganda.available;
@@ -707,7 +715,7 @@ function render() {
     setText($(id+'-owned'),`×${integer.format(offer.count)}`);
     setText($(id+'-benefit'),`+${format(offer.communismPerMinute)}`);
     setText($(id+'-capacity'),`${integer.format(offer.count)} / ${integer.format(offer.max)}`);
-    setText($(id+'-risk'),`⚠ À l’achat : +${format(offer.corruptionOnPurchase)} corruption. Ensuite +${format(offer.corruptionPerMinute)} corruption/min par établissement.`);
+    setText($(id+'-risk'),investmentPoliticalText(offer));
     const button=$(id+'-buy');
     if(button){
       button.disabled=!canWrite||!offer.available;
@@ -718,12 +726,12 @@ function render() {
   setText($('bilateral-owned'),`×${integer.format(world.bilateral.length)}`);
   setText($('bilateral-count'),integer.format(world.bilateral.length));
   setText($('bilateral-gain'),'+1 %');
-  setText($('bilateral-risk'),'⚠ À la signature : −6 communisme · +4 corruption. Ensuite +0,10 corruption/min par accord.');
   setText($('investments-corruption'),format(stats.corruption));
   setText($('investments-corruption-rate'),`+${formatCorruptionRate(stats.corruptionPerMinute)} / min`);
   refreshBilateralSelector();
   const bilateralId=$('bilateral-country')?.value;
   const agreement=bilateralId?getBilateralOffer(world,state,bilateralId):null;
+  setText($('bilateral-risk'),agreement?investmentPoliticalText(agreement):'Aucun pays disponible');
   if($('bilateral-buy')){
     $('bilateral-buy').disabled=!canWrite||!agreement?.available;
     setInvestmentPurchase($('bilateral-buy'),!agreement?'Aucun pays disponible':agreement.signed?'Accord déjà conclu':
@@ -746,6 +754,7 @@ function render() {
   const publicNetRate=stats.business.taxesCollectedPerSecond-stats.business.infrastructure.costPerSecond;
   setText($('public-budget-rate'),`${publicNetRate>=0?'+':'−'}${money(Math.abs(publicNetRate))} / s · solde public`);
   setText($('public-collected'),money(stats.publicTaxesCollected));
+  setText($('public-cost-index'),`Tarifs publics indexés sur le chiffre d’affaires : ×${format(stats.publicCostScale)} (base : 10 ₽/s).`);
   const infrastructure=stats.business.infrastructure;
   const missingInfrastructure=Object.values(infrastructure.missing).some(count=>count>0);
   const infrastructureStatus=$('public-infrastructure-status');
@@ -812,7 +821,7 @@ function render() {
   if(inflationButton){
     inflationButton.disabled=!canWrite||!stats.canReduceInflation;
     setText(inflationButton,stats.corruption>=1&&state.worldEconomyEnabled
-      ? 'Assainir · 15 ₽ de caisse publique'
+      ? `Assainir · ${money(stats.cleanupCost)} de caisse publique`
       : stats.corruption>=1?'Réduire la corruption':'Réduire l’inflation');
   }
   const plan = stats.plan;
@@ -1145,7 +1154,7 @@ acquireSession();
 $('import-buy')?.addEventListener('click',()=>{
   if(!canWrite)return;advance(state);
   const bought=buyUSImports(world,state);if(!bought.ok)return;
-  changed();notify(bought.communismLost?`Importation ouverte : −${format(bought.communismLost)} communisme, corruption en hausse.`:'Importation ouverte : échanges commerciaux renforcés.');
+  changed();notify(`Importation ouverte : +${format(bought.communismGained)} communisme · +${format(bought.offer.corruptionOnPurchase)} corruption.`);
 });
 function refreshBilateralSelector(){
   const select=$('bilateral-country');
@@ -1204,14 +1213,14 @@ $('propaganda-buy')?.addEventListener('click',()=>{
   if(!canWrite)return;advance(state);
   const result=buyPropagandaAgency(state);
   if(!result.ok){render();return;}
-  changed();notify(`Agence ouverte : −${format(result.communismLost)} communisme et corruption accrue.`);
+  changed();notify(`Agence ouverte : +${format(result.communismGained)} communisme · +${format(result.offer.corruptionOnPurchase)} corruption.`);
 });
 $('bureaucracy-buy')?.addEventListener('click',()=>{
   if(!canWrite)return;
   advance(state);
   const result=buyBureaucracy(state);
   if(!result.ok){render();return;}
-  changed();notify(`Cinq agents corrompus : −${format(result.communismLost)} communisme et corruption accrue.`);
+  changed();notify(`Cinq agents corrompus : +${format(result.communismGained)} communisme · +${format(result.offer.corruptionOnPurchase)} corruption.`);
 });
 $('bilateral-buy')?.addEventListener('click',()=>{
   if(!canWrite)return;
@@ -1220,7 +1229,7 @@ $('bilateral-buy')?.addEventListener('click',()=>{
   const result=buyBilateralAgreement(world,state,id);
   if(!result.ok){render();return;}
   selectedBilateralCountry=id;
-  changed();notify(`Accord signé avec ${result.country.name} : −${format(result.communismLost)} communisme, corruption accrue.`);
+  changed();notify(`Accord signé avec ${result.country.name} : +${format(result.communismGained)} communisme · +${format(result.country.corruptionOnPurchase)} corruption.`);
 });
 for(const button of document.querySelectorAll('[data-tax-policy]'))button.addEventListener('click',()=>{
   if(!canWrite)return;advance(state);

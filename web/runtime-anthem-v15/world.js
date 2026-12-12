@@ -1,4 +1,4 @@
-import {getCommunismPerMinute,applyCommunismPenalty,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-12-transparent-corruption-2';
+import {getCommunismPerMinute,applyCommunismReward,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-12-mixed-politics-1';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
 // Independent cooperative-world expansion, not part of the 2016 historical engine.
@@ -268,7 +268,7 @@ export function getUSImportOffer(w,state){
  const count=w.usImports||0;
  const cost=Math.round(35000*Math.pow(1.18,count));
  const capitalist=!w.partners.includes(USA_COUNTRY_ID);
- return {count,cost,capitalist,corruptionPerMinute:capitalist?SENSITIVE_CORRUPTION.imports.perMinute:0,corruptionOnPurchase:capitalist?SENSITIVE_CORRUPTION.imports.onPurchase:0,communismPenalty:capitalist?5:0,
+ return {count,cost,capitalist,corruptionPerMinute:capitalist?SENSITIVE_CORRUPTION.imports.perMinute:0,corruptionOnPurchase:capitalist?SENSITIVE_CORRUPTION.imports.onPurchase:0,communismOnPurchase:SENSITIVE_CORRUPTION.imports.communismOnPurchase,communismPerMinute:SENSITIVE_CORRUPTION.imports.communismPerMinute,
  available:count<10000&&state.cash>=cost&&state.communism>=150};
 }
 export function buyUSImports(w,state){
@@ -276,9 +276,9 @@ export function buyUSImports(w,state){
  if(!offer.available)return {ok:false,reason:state.communism<150?'locked':'funds'};
  state.cash-=offer.cost;
  if(offer.capitalist)state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
- const communismLost=applyCommunismPenalty(state,offer.communismPenalty);
+ const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
  w.usImports+=1;state.importsOwned=w.usImports;
- return {ok:true,spent:offer.cost,offer,communismLost};
+ return {ok:true,spent:offer.cost,offer,communismGained};
 }
 
 /** Keep the partner-world import count consistent with the economic save.
@@ -302,7 +302,7 @@ export function convertUSImports(w,state,targetId,convert){
 export function getBureaucracyOffer(state){
  const count=state.bureaucracyOffices||0;
  const cost=Math.round(1200*Math.pow(1.32,count));
- return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.bureaucracy.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.bureaucracy.perMinute,communismPenalty:4,
+ return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.bureaucracy.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.bureaucracy.perMinute,communismOnPurchase:SENSITIVE_CORRUPTION.bureaucracy.communismOnPurchase,communismPerMinute:SENSITIVE_CORRUPTION.bureaucracy.communismPerMinute,
   collectionBonusPercent:2,available:count<1000&&state.communism>=25&&state.cash>=cost};
 }
 export function buyBureaucracy(state){
@@ -311,15 +311,15 @@ export function buyBureaucracy(state){
  state.cash-=offer.cost;
  state.bureaucracyOffices+=1;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
- const communismLost=applyCommunismPenalty(state,offer.communismPenalty);
- return {ok:true,offer,communismLost};
+ const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
+ return {ok:true,offer,communismGained};
 }
 export function getBilateralOffer(world,state,id){
  const country=byId.get(id);
  if(!country||!world.origin||!isCountryVisible(world,id)||id===world.origin||world.partners.includes(id))return null;
  const signed=world.bilateral.includes(id);
  const cost=4500+Number(id)*350;
- return {...country,cost,signed,corruptionOnPurchase:SENSITIVE_CORRUPTION.bilateral.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.bilateral.perMinute,communismPenalty:6,
+ return {...country,cost,signed,corruptionOnPurchase:SENSITIVE_CORRUPTION.bilateral.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.bilateral.perMinute,communismOnPurchase:SENSITIVE_CORRUPTION.bilateral.communismOnPurchase,communismPerMinute:SENSITIVE_CORRUPTION.bilateral.communismPerMinute,
   businessIncomeBonusPercent:1,
   available:!signed&&state.cash>=cost&&state.communism>=100};
 }
@@ -331,6 +331,6 @@ export function buyBilateralAgreement(world,state,id){
  world.bilateral.push(id);
  state.bilateralAgreements=world.bilateral.length;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
- const communismLost=applyCommunismPenalty(state,offer.communismPenalty);
- return {ok:true,country:offer,communismLost};
+ const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
+ return {ok:true,country:offer,communismGained};
 }

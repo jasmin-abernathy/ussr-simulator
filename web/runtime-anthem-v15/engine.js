@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-transparent-corruption-2';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-mixed-politics-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -236,10 +236,18 @@ const commerceRevenuePerSecond = state => state.worldEconomyEnabled?(
   (state.owned.gum||0)*4+(state.owned.beer||0)*8+(state.owned.trading||0)*20+
   (state.owned.soda||0)*25+(state.owned.grocery||0)*35+
   (state.owned['black-market']||0)*70+(state.importsOwned||0)*90):0;
-/** Recurring business corruption is 5% of each unit's one-time penalty. */
-export const CORRUPTION_PURCHASE=Object.freeze({gum:2,trading:0.5,'black-market':2,posters:2});
-/** Some controversial investments also undermine political support immediately. */
-export const COMMUNISM_PURCHASE_PENALTY=Object.freeze({gum:1,trading:2,'black-market':4});
+/** Mixed establishments generate legitimate support as well as corruption.
+ * Their political gains are larger than the corresponding corruption both
+ * at purchase and per minute; the confidence requirement still makes risk matter.
+ * These explicit rules are shared by the purchase, simulation and catalogue.
+ */
+export const MIXED_ACTIVITY_POLITICS=Object.freeze({
+ gum:Object.freeze({communismOnPurchase:3,communismPerMinute:.13,corruptionOnPurchase:2}),
+ trading:Object.freeze({communismOnPurchase:2,communismPerMinute:.06,corruptionOnPurchase:.5}),
+ 'black-market':Object.freeze({communismOnPurchase:5,communismPerMinute:.18,corruptionOnPurchase:2}),
+ posters:Object.freeze({communismOnPurchase:10,communismPerMinute:.20,corruptionOnPurchase:2})
+});
+export const CORRUPTION_PURCHASE=Object.freeze(Object.fromEntries(Object.entries(MIXED_ACTIVITY_POLITICS).map(([id,rule])=>[id,rule.corruptionOnPurchase])));
 export const STAKHANOV_COMMUNISM_COST=.05;
 export const applyCommunismPenalty=(state,points)=>{
  const previous=cap(state.communism);
@@ -251,14 +259,27 @@ export const PASSIVE_CORRUPTION_RATIO=.05;
 /** Corruption only comes from explicit risks and announced diplomatic crises.
  * Ordinary activities and ordinary public needs never contribute hidden penalties. */
 export const SENSITIVE_CORRUPTION=Object.freeze({
- imports:Object.freeze({onPurchase:5,perMinute:.15}),
- bureaucracy:Object.freeze({onPurchase:2,perMinute:.09}),
- propaganda:Object.freeze({onPurchase:3,perMinute:.12}),
- bilateral:Object.freeze({onPurchase:4,perMinute:.10}),
+ imports:Object.freeze({onPurchase:5,perMinute:.15,communismOnPurchase:6,communismPerMinute:.24}),
+ bureaucracy:Object.freeze({onPurchase:2,perMinute:.09,communismOnPurchase:3,communismPerMinute:.14}),
+ propaganda:Object.freeze({onPurchase:3,perMinute:.12,communismOnPurchase:4,communismPerMinute:.18}),
+ bilateral:Object.freeze({onPurchase:4,perMinute:.10,communismOnPurchase:5,communismPerMinute:.16}),
 });
 export const ECONOMIC_CRISIS_CORRUPTION=1;
 export const RESALE_RATE=.40;
 export const getActivityCorruptionRate=id=>(CORRUPTION_PURCHASE[id]||0)*PASSIVE_CORRUPTION_RATIO;
+export function getActivityPoliticalOffer(state,id){
+ const item=BY_ID.get(id)?.item;
+ const mixed=state.worldEconomyEnabled?MIXED_ACTIVITY_POLITICS[id]:null;
+ const communismOnPurchase=mixed?.communismOnPurchase??item?.effects.communism??0;
+ return {communismOnPurchase,communismPerMinute:mixed?.communismPerMinute??communismOnPurchase*.01,
+  corruptionOnPurchase:state.worldEconomyEnabled||id!=='gum'?(CORRUPTION_PURCHASE[id]||0):0,
+  corruptionPerMinute:state.worldEconomyEnabled?getActivityCorruptionRate(id):0};
+}
+export function applyCommunismReward(state,points){
+ const before=cap(state.communism);
+ state.communism=cap(before+Math.max(0,Number(points)||0));
+ return state.communism-before;
+}
 /** The UI and simulation use the same list of gross, active sources. */
 export function getCorruptionSources(state){
  const sources=[];
@@ -319,19 +340,22 @@ export function getCorruptionBreakdown(state){
 export const corruptionPerMinute=state=>getCorruptionBreakdown(state).net;
 
 /** Derived values only; querying never changes the state or the clock. */
-/** Industry passively yields 1% of its one-time communism bonus per minute.
- * Purchase rewards remain unchanged; fractional points accumulate normally.
- * Non-industry investments and international agreements are excluded.
+/** Ordinary industries retain their original 1% passive political benefit;
+ * mixed establishments and special investments have their own explicit rates.
  */
 export function getCommunismPerMinute(state){
  let total=0;
  for(const item of ACTIVITIES){
   const count=state.owned?.[item.id]||0;
-  if(count>0&&item.effects.communism>0&&!(state.worldEconomyEnabled&&Object.hasOwn(COMMUNISM_PURCHASE_PENALTY,item.id))){
-   total=cap(total+cap(count,RULES.maxOwned)*item.effects.communism);
-  }
+  if(count>0)total=cap(total+cap(count,RULES.maxOwned)*getActivityPoliticalOffer(state,item.id).communismPerMinute);
  }
- return cap(total*.01+(state.worldEconomyEnabled?(state.propagandaAgencies||0)*.05+(state.mobilizationHouses||0)*.10+(state.ideologyInstitutes||0)*.25:0));
+ if(state.worldEconomyEnabled){
+  for(const rule of Object.values(IDEOLOGY_INSTITUTIONS))
+   total=cap(total+(state[rule.field]||0)*rule.communismPerMinute);
+  for(const [id,field] of Object.entries({imports:'importsOwned',bureaucracy:'bureaucracyOffices',propaganda:'propagandaAgencies',bilateral:'bilateralAgreements'}))
+   total=cap(total+(state[field]||0)*SENSITIVE_CORRUPTION[id].communismPerMinute);
+ }
+ return total;
 }
 
 /** Public services face new needs when economic activity and the population of
@@ -378,7 +402,7 @@ export const PUBLIC_PROJECTS=Object.freeze({
  crisis:Object.freeze({name:'Résoudre la crise',description:'Répare une crise économique : restaure la collecte fiscale et réduit la pression de corruption.'}),
  transport:Object.freeze({name:'Développer les transports publics',description:'Améliore durablement les revenus des activités grâce à une meilleure desserte.'}),
  housing:Object.freeze({name:'Construire des logements coopératifs',description:'Protège progressivement les recettes publiques pendant les crises.'}),
- audit:Object.freeze({name:'Contrôle des comptes',description:'Une inspection réduit de 30 % la corruption existante. Une charge revient chaque heure et cinq peuvent être mises en réserve.'}),
+ audit:Object.freeze({name:'Contrôle des comptes',description:'Une inspection réduit de 30 % la corruption existante. Une charge revient toutes les 30 minutes et six peuvent être mises en réserve.'}),
  transparency:Object.freeze({name:'Maisons de la transparence',description:'Une seule maison, utile pour résoudre certains événements diplomatiques. Réduit de 5 % la corruption générée par minute.'}),
  inspectorates:Object.freeze({name:'Inspections citoyennes',description:'Une seule institution, utile pour résoudre certains événements diplomatiques. Réduit de 5 % la corruption générée par minute.'}),
  maintenance:Object.freeze({name:'Entretenir les infrastructures',description:'Remet les équipements en état et soulage les tensions économiques.'}),
@@ -429,8 +453,23 @@ export function getPublicProgramCaps(state){
 export function getIntegrityInstitutionCaps(){
  return {transparency:1,inspectorates:1};
 }
+export const PUBLIC_COST_REFERENCE_GROSS=10;
+/** The nominal base tariff is preserved for a small economy. Above the reference
+ * turnover, every public price is proportional to gross receipts (not cash
+ * holdings, taxation choice, current crisis or accumulated corruption).
+ */
+export function getPublicCostScale(state){
+ return state.worldEconomyEnabled?Math.max(1,getBusinessEconomy(state).grossPerSecond/PUBLIC_COST_REFERENCE_GROSS):1;
+}
+const scaledPublicCost=(base,scale)=>Math.ceil(cap(base*scale));
+export const getCleanupCost=state=>state.worldEconomyEnabled?scaledPublicCost(CLEANUP_COST,getPublicCostScale(state)):0;
+/** Keep initial level increments, temper endgame level compounding now that
+ * the entire schedule also rises linearly with economic output. */
+const publicLevelBase=(base,growth,level)=>base*growth**Math.min(4,level)*1.12**Math.max(0,level-4);
 export function publicProjectOffers(state,now=Date.now()){
  const caps=getPublicProgramCaps(state);
+ const costScale=getPublicCostScale(state);
+ const price=base=>scaledPublicCost(base,costScale);
  const auditCooldown=getAuditCooldown(state,now);
  const integrityCaps=getIntegrityInstitutionCaps(state);
  const services=state.publicServicesLevel||0;
@@ -441,17 +480,17 @@ export function publicProjectOffers(state,now=Date.now()){
  const pendingNeeds=getPendingPublicNeeds(state);
  const needType=PUBLIC_NEED_TYPES[(state.publicNeedsResolved||0)%PUBLIC_NEED_TYPES.length];
  const offers={
-  services:{...PUBLIC_PROJECTS.services,level:services,cost:Math.ceil(25*1.6**services),maxLevel:caps.services,locked:services>=caps.services,fullyDeveloped:caps.services===PUBLIC_PROGRAM_CAPS.services.hard},
-  solidarity:{...PUBLIC_PROJECTS.solidarity,level:aid,cost:Math.ceil(40*1.7**aid),maxLevel:caps.solidarity,locked:aid>=caps.solidarity,fullyDeveloped:caps.solidarity===PUBLIC_PROGRAM_CAPS.solidarity.hard},
-  crisis:{...PUBLIC_PROJECTS.crisis,level:pending,cost:20+15*pending,locked:pending===0},
-  transport:{...PUBLIC_PROJECTS.transport,level:state.publicTransportLevel||0,cost:Math.ceil(180*1.55**(state.publicTransportLevel||0)),maxLevel:caps.transport,locked:(state.publicTransportLevel||0)>=caps.transport,fullyDeveloped:caps.transport===PUBLIC_PROGRAM_CAPS.transport.hard},
-  housing:{...PUBLIC_PROJECTS.housing,level:state.publicHousingLevel||0,cost:Math.ceil(220*1.65**(state.publicHousingLevel||0)),maxLevel:caps.housing,locked:(state.publicHousingLevel||0)>=caps.housing,fullyDeveloped:caps.housing===PUBLIC_PROGRAM_CAPS.housing.hard},
-  audit:{...PUBLIC_PROJECTS.audit,cost:Math.ceil(600*1.38**Math.min(24,state.corruptionAudits||0)+Math.min(2000,(state.corruption||0)*18)),locked:(state.corruption||0)<.01||!auditCooldown.ready,cooldownMs:auditCooldown.remainingMs,cooldownActive:!auditCooldown.ready,charges:auditCooldown.charges,maxCharges:auditCooldown.maxCharges,nextChargeAt:auditCooldown.nextAt},
-  transparency:{...PUBLIC_PROJECTS.transparency,level:Math.min(1,state.transparencyHouses||0),maxLevel:integrityCaps.transparency,cost:480,locked:(state.transparencyHouses||0)>=integrityCaps.transparency,fullyDeveloped:true},
-  inspectorates:{...PUBLIC_PROJECTS.inspectorates,level:Math.min(1,state.citizensInspectorates||0),maxLevel:integrityCaps.inspectorates,cost:700,locked:(state.citizensInspectorates||0)>=integrityCaps.inspectorates,fullyDeveloped:true},
-  maintenance:{...PUBLIC_PROJECTS.maintenance,cost:Math.ceil(160+Math.min(900,(state.taxSteps||0)/30+(state.productionSteps||0)/40)),locked:(state.taxSteps||0)<250&&(state.productionSteps||0)<250},
+  services:{...PUBLIC_PROJECTS.services,level:services,cost:price(publicLevelBase(25,1.6,services)),maxLevel:caps.services,locked:services>=caps.services,fullyDeveloped:caps.services===PUBLIC_PROGRAM_CAPS.services.hard},
+  solidarity:{...PUBLIC_PROJECTS.solidarity,level:aid,cost:price(publicLevelBase(40,1.7,aid)),maxLevel:caps.solidarity,locked:aid>=caps.solidarity,fullyDeveloped:caps.solidarity===PUBLIC_PROGRAM_CAPS.solidarity.hard},
+  crisis:{...PUBLIC_PROJECTS.crisis,level:pending,cost:price((90+30*pending)*(1+.04*Math.min(25,Math.max(0,(state.crisesGenerated||0)-pending)))),locked:pending===0},
+  transport:{...PUBLIC_PROJECTS.transport,level:state.publicTransportLevel||0,cost:price(publicLevelBase(180,1.55,state.publicTransportLevel||0)),maxLevel:caps.transport,locked:(state.publicTransportLevel||0)>=caps.transport,fullyDeveloped:caps.transport===PUBLIC_PROGRAM_CAPS.transport.hard},
+  housing:{...PUBLIC_PROJECTS.housing,level:state.publicHousingLevel||0,cost:price(publicLevelBase(220,1.65,state.publicHousingLevel||0)),maxLevel:caps.housing,locked:(state.publicHousingLevel||0)>=caps.housing,fullyDeveloped:caps.housing===PUBLIC_PROGRAM_CAPS.housing.hard},
+  audit:{...PUBLIC_PROJECTS.audit,cost:price(600*(1+.38*Math.min(24,state.corruptionAudits||0))+Math.min(300,(state.corruption||0)*3)),locked:(state.corruption||0)<.01||!auditCooldown.ready,cooldownMs:auditCooldown.remainingMs,cooldownActive:!auditCooldown.ready,charges:auditCooldown.charges,maxCharges:auditCooldown.maxCharges,nextChargeAt:auditCooldown.nextAt},
+  transparency:{...PUBLIC_PROJECTS.transparency,level:Math.min(1,state.transparencyHouses||0),maxLevel:integrityCaps.transparency,cost:price(480),locked:(state.transparencyHouses||0)>=integrityCaps.transparency,fullyDeveloped:true},
+  inspectorates:{...PUBLIC_PROJECTS.inspectorates,level:Math.min(1,state.citizensInspectorates||0),maxLevel:integrityCaps.inspectorates,cost:price(700),locked:(state.citizensInspectorates||0)>=integrityCaps.inspectorates,fullyDeveloped:true},
+  maintenance:{...PUBLIC_PROJECTS.maintenance,cost:price(160+Math.min(900,(state.taxSteps||0)/30+(state.productionSteps||0)/40)),locked:(state.taxSteps||0)<250&&(state.productionSteps||0)<250},
   needs:{...PUBLIC_PROJECTS.needs,name:needType.name,description:needType.detail,pending:needs,corruptionPerMinute:needType.corruptionPerMinute,pendingDetails:pendingNeeds,pendingCorruptionPerMinute:pendingNeeds.reduce((sum,need)=>sum+need.corruptionPerMinute,0),
-   cost:Math.ceil(150+Math.min(5000,((state.publicNeedsResolved||0)+1)*65+getPublicNeedScore(state)*25)),locked:needs===0},
+   cost:price(150+Math.min(5000,((state.publicNeedsResolved||0)+1)*65+getPublicNeedScore({...state,taxPolicy:"balanced"})*25)),locked:needs===0},
  };
  for(const offer of Object.values(offers))offer.available=!offer.locked&&budget>=offer.cost;
  return offers;
@@ -496,8 +535,9 @@ export function spendPublicBudget(state,project,now=Date.now()){
 }
 export function getStats(state, now = Date.now()) {
   const cleanupQuota = getCleanupQuota(state, now);
+  const cleanupCost=getCleanupCost(state);
   const canReduceInflation = (state.corruption || 0) >= 1
-    ? cleanupQuota.remaining > 0 && (!state.worldEconomyEnabled || (state.publicBudget || 0) >= CLEANUP_COST)
+    ? cleanupQuota.remaining > 0 && (!state.worldEconomyEnabled || (state.publicBudget || 0) >= cleanupCost)
     : state.taxSteps >= RULES.taxInflationStep;
   return {
     cash: state.cash, totalEarned: state.totalEarned, publicBudget:state.publicBudget||0, publicTaxesCollected:state.publicTaxesCollected||0, publicSpent:state.publicSpent||0, publicProjects:publicProjectOffers(state), crisesPending:state.crisesPending||0, communism: state.communism, communismPerMinute: getCommunismPerMinute(state), corruption: state.corruption||0, corruptionPerMinute:corruptionPerMinute(state), corruptionBreakdown:getCorruptionBreakdown(state), commerceRevenuePerSecond:commerceRevenuePerSecond(state), clicks: state.clicks,
@@ -509,7 +549,7 @@ export function getStats(state, now = Date.now()) {
     productionBonusPercent: state.counters.productionBonusPercent, taxBonusPercent: state.counters.taxBonusPercent,
     productionInflation: inflation(state.productionSteps, RULES.productionInflationStep),
     taxInflation: inflation(state.taxSteps, RULES.taxInflationStep),
-    cleanupQuota, canReduceInflation,
+    cleanupQuota, cleanupCost, publicCostScale:getPublicCostScale(state), canReduceInflation,
     plan: { unlocked: state.plan.status !== 'idle' || state.communism >= RULES.planUnlock, status: state.plan.status,
       remainingMs: state.plan.remainingMs,
       durationMs: state.plan.status === 'idle' ? planDuration(state) : state.plan.durationMs,
@@ -536,8 +576,9 @@ export function getActivity(state, id) {
   if (!entry) return null;
   const { item, index } = entry;
   const multiplier = Math.min(RULES.maxNumber, 2 ** visits(state.owned.dissidence, index));
+  const political=getActivityPoliticalOffer(state,id);
   const effects = Object.fromEntries(Object.entries(item.effects).map(([key, value]) =>
-    [key, key === 'communism' ? value : cap(value * multiplier)]));
+    [key, key === 'communism' ? political.communismOnPurchase : cap(value * multiplier)]));
   const cost = priceFor(item, index, state.owned[id], state.owned.radio);
   const unlocked = state.communism >= item.unlock;
   return { ...item, effects, owned: state.owned[id], cost, unlocked,
@@ -583,13 +624,9 @@ export function buyActivity(state, id, quantity = 1) {
     state.counters.taxes = cap(state.counters.taxes + effects.taxes);
     state.counters.productionBonusPercent = cap(state.counters.productionBonusPercent + effects.productionPercent);
     state.counters.taxBonusPercent = cap(state.counters.taxBonusPercent + effects.taxPercent);
-    // In the world economy, illicit or controversial shops undermine support:
-    // their historic positive purchase bonus is not granted before a penalty.
-    const penalized=state.worldEconomyEnabled&&Object.hasOwn(COMMUNISM_PURCHASE_PENALTY,id);
-    if(!penalized)state.communism=cap(state.communism+effects.communism);
-    if(penalized)applyCommunismPenalty(state,COMMUNISM_PURCHASE_PENALTY[id]);
-    const risk=CORRUPTION_PURCHASE[id]||0;
-    if(risk&&(state.worldEconomyEnabled||id!=='gum'))
+    applyCommunismReward(state,effects.communism);
+    const risk=getActivityPoliticalOffer(state,id).corruptionOnPurchase;
+    if(risk)
       state.corruption=Math.min(1e6,(state.corruption||0)+risk);
     // Increment AFTER applying effects: a doubling never alters already-owned items.
     state.owned[id] += 1;
@@ -648,11 +685,11 @@ export function convertActivity(state,sourceId,targetId){
 export const IDEOLOGY_INSTITUTIONS=Object.freeze({
  mobilization:Object.freeze({
   name:'Maisons de mobilisation',field:'mobilizationHouses',baseCost:6000,growth:1.55,
-  max:12,unlock:40,communismPerMinute:.10,corruptionPerMinute:.18,corruptionOnPurchase:1
+  max:12,unlock:40,communismOnPurchase:2,communismPerMinute:.25,corruptionPerMinute:.18,corruptionOnPurchase:1
  }),
  institute:Object.freeze({
   name:'Instituts idéologiques',field:'ideologyInstitutes',baseCost:24000,growth:1.75,
-  max:8,unlock:150,communismPerMinute:.25,corruptionPerMinute:.42,corruptionOnPurchase:3
+  max:8,unlock:150,communismOnPurchase:4,communismPerMinute:.55,corruptionPerMinute:.42,corruptionOnPurchase:3
  })
 });
 export function getIdeologyInstitutionOffer(state,id){
@@ -673,15 +710,16 @@ export function buyIdeologyInstitution(state,id){
  state.cash=Math.max(0,state.cash-offer.cost);
  state[offer.field]=offer.count+1;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
- return {ok:true,id,spent:offer.cost,offer};
+ const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
+ return {ok:true,id,spent:offer.cost,offer,communismGained};
 }
 
 /** Dubious propaganda purchase, distinct from legitimate public services. */
 export function getPropagandaOffer(state){
  const count=state.propagandaAgencies||0;
  const cost=Math.round(2500*Math.pow(1.35,count));
- return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.propaganda.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.propaganda.perMinute,communismPenalty:3,
-   communismPerMinute:.05,available:state.worldEconomyEnabled&&count<1000&&state.communism>=40&&state.cash>=cost};
+ return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.propaganda.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.propaganda.perMinute,communismOnPurchase:SENSITIVE_CORRUPTION.propaganda.communismOnPurchase,
+   communismPerMinute:SENSITIVE_CORRUPTION.propaganda.communismPerMinute,available:state.worldEconomyEnabled&&count<1000&&state.communism>=40&&state.cash>=cost};
 }
 export function buyPropagandaAgency(state){
  const offer=getPropagandaOffer(state);
@@ -689,8 +727,8 @@ export function buyPropagandaAgency(state){
  state.cash-=offer.cost;
  state.propagandaAgencies++;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
- const communismLost=applyCommunismPenalty(state,offer.communismPenalty);
- return {ok:true,spent:offer.cost,offer,communismLost};
+ const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
+ return {ok:true,spent:offer.cost,offer,communismGained};
 }
 
 /** Mutates state. The clock is advanced separately by the UI.
@@ -842,7 +880,7 @@ export function reduceInflation(state, now = Date.now()) {
     if (quota.remaining === 0) return { ok: false, reason: 'cleanup-quota' };
     // In the world economy, restoring political confidence costs public
     // resources as well as a daily cleanup use.
-    const cost=state.worldEconomyEnabled?CLEANUP_COST:0;
+    const cost=getCleanupCost(state);
     if((state.publicBudget||0)<cost)return {ok:false,reason:'public-funds',required:cost};
     const removed=Math.min(5,state.corruption);
     state.publicBudget=Math.max(0,(state.publicBudget||0)-cost);

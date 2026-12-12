@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- createState,buyActivity,applyCommunismPenalty,COMMUNISM_PURCHASE_PENALTY,
- buyPropagandaAgency,exportState,hydrateState
+ createState,buyActivity,applyCommunismPenalty,getActivityPoliticalOffer,
+ buyPropagandaAgency,exportState,hydrateState,getCommunismPerMinute,advance,
 } from '../web/runtime-anthem-v15/engine.js';
-import {ACTIVITIES} from '../web/runtime-anthem-v15/game-data.js';
 import {
  createWorld,chooseCountry,buyBureaucracy,buyBilateralAgreement,buyUSImports,
  getBureaucracyOffer,getBilateralOffer,getUSImportOffer
@@ -12,34 +11,34 @@ import {
 const NOW=1700000000000;
 const fresh=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.cash=1e12;s.communism=5000;return s;};
 const origin=()=>{const w=createWorld();assert.equal(chooseCountry(w,'0').ok,true);return w;};
-test('dubious shops spend communism immediately, ordinary shops do not',()=>{
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
+test('dubious and ordinary shops award their quoted positive communism on purchase',()=>{
  const s=fresh();
- for(const id of ['gum','trading','black-market']){
+ for(const id of ['gum','trading','black-market','posters','matches']){
   const before=s.communism;
-  const result=buyActivity(s,id);
-  assert.equal(result.ok,true,id);
-  assert.equal(s.communism,before-COMMUNISM_PURCHASE_PENALTY[id]);
+  const offer=getActivityPoliticalOffer(s,id);
+  assert.ok(buyActivity(s,id).ok,id);
+  close(s.communism,before+offer.communismOnPurchase);
+  assert.ok(offer.communismOnPurchase>offer.corruptionOnPurchase);
  }
- const before=s.communism;
- const result=buyActivity(s,'matches');
- assert.equal(result.ok,true);
- assert.equal(s.communism,before+ACTIVITIES.find(a=>a.id==='matches').effects.communism);
 });
-test('political compromises spend communism once, never on a rejected purchase',()=>{
+test('political compromises award positive support immediately and passively, never on rejected purchase',()=>{
  const s=fresh(),w=origin();
  const before=s.communism;
- assert.equal(getUSImportOffer(w,s).communismPenalty,5);
- assert.equal(buyUSImports(w,s).communismLost,5);
- assert.equal(s.communism,before-5);
- assert.equal(getBureaucracyOffer(s).communismPenalty,4);
- assert.equal(buyBureaucracy(s).communismLost,4);
- assert.equal(getBilateralOffer(w,s,'1').communismPenalty,6);
- assert.equal(buyBilateralAgreement(w,s,'1').communismLost,6);
+ assert.equal(getUSImportOffer(w,s).communismOnPurchase,6);
+ assert.equal(buyUSImports(w,s).communismGained,6);
+ assert.equal(s.communism,before+6);
+ assert.equal(getBureaucracyOffer(s).communismOnPurchase,3);
+ assert.equal(buyBureaucracy(s).communismGained,3);
+ assert.equal(getBilateralOffer(w,s,'1').communismOnPurchase,5);
+ assert.equal(buyBilateralAgreement(w,s,'1').communismGained,5);
  const already=s.communism;
  assert.equal(buyBilateralAgreement(w,s,'1').ok,false);
  assert.equal(s.communism,already);
- assert.equal(buyPropagandaAgency(s).communismLost,3);
- assert.equal(s.communism,before-18);
+ assert.equal(buyPropagandaAgency(s).communismGained,4);
+ assert.equal(s.communism,before+18);
+ close(getCommunismPerMinute(s),.24+.14+.16+.18);
+ advance(s,NOW+60000);close(s.communism,before+18+.72);
 });
 test('communism loss is capped at available balance and never goes negative',()=>{
  const s=fresh();s.communism=2;
@@ -48,10 +47,12 @@ test('communism loss is capped at available balance and never goes negative',()=
  assert.equal(applyCommunismPenalty(s,6),0);
  assert.equal(s.communism,0);
 });
-test('political costs apply only to new actions, and saved amounts are preserved',()=>{
+test('political gains apply only to new actions, and saved amounts are preserved',()=>{
  const s=fresh();
+ assert.ok(buyActivity(s,'gum').ok);
  const previous=s.communism;
  const restored=hydrateState(exportState(s,NOW),NOW);
  assert.equal(restored.communism,previous);
  assert.equal(restored.owned.gum,s.owned.gum);
+ close(getCommunismPerMinute(restored),.13);
 });

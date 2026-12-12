@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {ACTIVITIES} from '../web/runtime-anthem-v15/game-data.js';
 import {
  createState,buyActivity,convertActivity,advance,exportState,hydrateState,clickProduce,
- getActivityCorruptionRate,getCorruptionBreakdown,getCorruptionSources,corruptionPerMinute,
+ getActivityCorruptionRate,getActivityPoliticalOffer,getCommunismPerMinute,getCorruptionBreakdown,getCorruptionSources,corruptionPerMinute,
  getIdeologyInstitutionOffer,buyIdeologyInstitution,buyPropagandaAgency,getPropagandaOffer,
  publicProjectOffers,spendPublicBudget,advanceDiplomacy,getDiplomaticCrisis,resolveDiplomaticCrisis,
  setTaxPolicy,startPlan,claimPlan
@@ -36,7 +36,11 @@ test('all 22 activities, multi-purchases, clicks with/without anthem, idle and o
   const s=ready();
   const [immediate,minute]=risks[id]??[0,0];
   close(getActivityCorruptionRate(id),minute,id);
+  const previous=s.communism,political=getActivityPoliticalOffer(s,id);
   assert.equal(buyActivity(s,id,3).bought,3,id);
+  close(s.communism,previous+3*political.communismOnPurchase,id);
+  close(getCommunismPerMinute(s),3*political.communismPerMinute,id);
+  if(minute>0){assert.ok(political.communismPerMinute>minute,id);assert.ok(political.communismOnPurchase>immediate,id);}
   close(s.corruption,3*immediate,id);
   checkSources(s,3*minute);
   for(const anthemPlaying of [true,false]){
@@ -55,13 +59,17 @@ test('all 462 distinct activity conversions expose only the target recurring ris
   if(source.id===target.id)continue;
   const s=ready();
   assert.equal(buyActivity(s,source.id).ok,true);
-  const before=s.corruption;
+  const before=s.corruption,priorCommunism=s.communism;
   assert.equal(convertActivity(s,source.id,target.id).ok,true,`${source.id}->${target.id}`);
   close(s.corruption,before);
+  close(s.communism,priorCommunism);
+  const targetRate=getActivityPoliticalOffer(s,target.id).communismPerMinute;
+  close(getCommunismPerMinute(s),targetRate);
   const rate=risks[target.id]?.[1]??0;
   checkSources(s,rate);
   advance(s,NOW+60000);
   close(s.corruption,before+rate);
+  close(s.communism,priorCommunism+targetRate);
   count++;
  }
  assert.equal(count,462);
@@ -80,10 +88,16 @@ test('each special investment matches its displayed purchase and recurring risks
   const offer=quote(s,w);
   close(offer.corruptionOnPurchase,immediate,id);
   close(offer.corruptionPerMinute,rate,id);
+  const before=s.communism;
+  assert.ok(offer.communismOnPurchase>immediate,id);
+  assert.ok(offer.communismPerMinute>rate,id);
   assert.ok(buy(s,w).ok,id);
+  close(s.communism,before+offer.communismOnPurchase,id);
+  close(getCommunismPerMinute(s),offer.communismPerMinute,id);
   close(s.corruption,immediate,id);checkSources(s,rate);
   assert.equal(getCorruptionSources(s)[0].id,id);
   advance(s,NOW+60000);close(s.corruption,immediate+rate,id);
+  close(s.communism,before+offer.communismOnPurchase+offer.communismPerMinute,id);
   checkSources(hydrateState(exportState(s,NOW+60000),NOW+60000),rate);
  }
 });

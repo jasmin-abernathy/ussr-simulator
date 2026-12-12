@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-12-transparent-corruption-2';
+import { EN } from './translations-en.js?v=2026-12-12-mixed-politics-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -205,6 +205,16 @@ export const COUNTRY_EN = Object.freeze({
   "Vanuatu": "Vanuatu"
 });
 const PATTERN_ROWS = [
+  ["+{0} communisme à l’achat · +{1} communisme/min par établissement","+{0} communism on purchase · +{1} communism/min per establishment"],
+  ["⚠ Corruption : +{0} à l’achat, puis +{1}/min par établissement.","⚠ Corruption: +{0} on purchase, then +{1}/min per establishment."],
+  ["{0} · +{1} communisme/min · +{2} corruption/min","{0} · +{1} communism/min · +{2} corruption/min"],
+  ["Anciennes agences de propagande : ×{0} · +{1} communisme/min · +{2} corruption/min au total","Legacy propaganda agencies: ×{0} · +{1} communism/min · +{2} total corruption/min"],
+  ["Tarifs publics indexés sur le chiffre d’affaires : ×{0} (base : 10 ₽/s).","Public prices indexed to turnover: ×{0} (base: 10 ₽/s)."],
+  ["Assainir · {0} de caisse publique","Clean up · {0} from public funds"],
+  ["Importation ouverte : +{0} communisme · +{1} corruption.","Import business opened: +{0} communism · +{1} corruption."],
+  ["Agence ouverte : +{0} communisme · +{1} corruption.","Agency opened: +{0} communism · +{1} corruption."],
+  ["Cinq agents corrompus : +{0} communisme · +{1} corruption.","Five officials bribed: +{0} communism · +{1} corruption."],
+  ["Accord signé avec {0} : +{1} communisme · +{2} corruption.","Agreement signed with {0}: +{1} communism · +{2} corruption."],
   ["Crise diplomatique : {0} · +{1} corruption/min. Consulte l’onglet Monde.","Diplomatic crisis: {0} · +{1} corruption/min. Check the World tab."],
   ["⚠ Ce besoin non financé : +{0} corruption/min.","⚠ This unfunded need: +{0} corruption/min."],
   ["Tous les besoins en attente : +{0} corruption/min (brute).","All pending needs: +{0} gross corruption/min."],

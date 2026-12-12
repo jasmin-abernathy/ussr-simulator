@@ -1,5 +1,15 @@
 /* English display strings. Never translate save keys, identifiers or simulation data. */
 export const EN = Object.freeze({
+  "Aucune corruption.": "No corruption.",
+  "Les activités ordinaires ne créent aucune corruption. Les investissements sensibles rapportent davantage de communisme que de corruption, mais leur risque peut faire baisser la confiance. Certains besoins en attente et les crises annoncées peuvent aussi augmenter la corruption.": "Ordinary activities create no corruption. Sensitive investments generate more communism than corruption, but their risk may reduce confidence. Some pending needs and announced crises can also increase corruption.",
+  "+6 communisme · +5 corruption à l’achat ; +0,24 communisme/min · +0,15 corruption/min": "+6 communism · +5 corruption on purchase; +0.24 communism/min · +0.15 corruption/min",
+  "+3 communisme · +2 corruption à l’achat ; +0,14 communisme/min · +0,09 corruption/min": "+3 communism · +2 corruption on purchase; +0.14 communism/min · +0.09 corruption/min",
+  "+5 communisme · +4 corruption à l’achat ; +0,16 communisme/min · +0,10 corruption/min": "+5 communism · +4 corruption on purchase; +0.16 communism/min · +0.10 corruption/min",
+  "+0,25 communisme/min par maison": "+0.25 communism/min per centre",
+  "+2 communisme · +1 corruption à l’achat ; +0,18 corruption/min par maison": "+2 communism · +1 corruption on purchase; +0.18 corruption/min per centre",
+  "+0,55 communisme/min par institut": "+0.55 communism/min per institute",
+  "+4 communisme · +3 corruption à l’achat ; +0,42 corruption/min par institut": "+4 communism · +3 corruption on purchase; +0.42 corruption/min per institute",
+  "0 établissement / 12": "0 establishments / 12",
   "Sources brutes par minute, avant prévention :": "Gross sources per minute, before prevention:",
   "Origine de la corruption": "Sources of corruption",
   "Aucune source de corruption passive.": "No source of passive corruption.",

@@ -21,13 +21,13 @@ test('two political institution types make passive communism AND passive corrupt
  assert.equal(buyIdeologyInstitution(s,'mobilization').ok,true);
  assert.equal(buyIdeologyInstitution(s,'institute').ok,true);
  assert.equal(s.corruption,4);
- close(getCommunismPerMinute(s),.35);
+ close(getCommunismPerMinute(s),.8);
  close(corruptionGrossPerMinute(s),.60);
  close(corruptionPerMinute(s),.60);
- close(getAnthemReward(s),2);
+ close(getAnthemReward(s),2.4);
  const before=s.communism;
  advance(s,NOW+60000);
- close(s.communism,before+.35);
+ close(s.communism,before+.8);
  close(s.corruption,4+.60);
 });
 test('unique diplomatic institutions prevent 10% of recurring political corruption',()=>{
@@ -60,7 +60,7 @@ test('save reload retains both centers and passive income including offline time
  const restored=hydrateState(exportState(s,NOW),NOW+60000);
  assert.equal(restored.mobilizationHouses,1);
  assert.equal(restored.ideologyInstitutes,1);
- close(restored.communism,s.communism+.35);
+ close(restored.communism,s.communism+.8);
  close(restored.corruption,s.corruption+.60);
  const raw=exportState(s,NOW);
  delete raw.mobilizationHouses;delete raw.ideologyInstitutes;
