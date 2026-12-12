@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-09-plan-reward-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-unique-institutions-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -136,8 +136,8 @@ export function hydrateState(raw, now = Date.now()) {
   state.internationalAidLevel=raw.internationalAidLevel===undefined?0:readNumber(raw.internationalAidLevel,0,11,true);
   state.publicTransportLevel=raw.publicTransportLevel===undefined?0:readNumber(raw.publicTransportLevel,0,18,true);
   state.publicHousingLevel=raw.publicHousingLevel===undefined?0:readNumber(raw.publicHousingLevel,0,16,true);
-  state.transparencyHouses=raw.transparencyHouses===undefined?0:readNumber(raw.transparencyHouses,0,9,true);
-  state.citizensInspectorates=raw.citizensInspectorates===undefined?0:readNumber(raw.citizensInspectorates,0,18,true);
+  state.transparencyHouses=raw.transparencyHouses===undefined?0:Math.min(1,readNumber(raw.transparencyHouses,0,9,true));
+  state.citizensInspectorates=raw.citizensInspectorates===undefined?0:Math.min(1,readNumber(raw.citizensInspectorates,0,18,true));
   state.corruptionAudits=raw.corruptionAudits===undefined?0:readNumber(raw.corruptionAudits,0,100000,true);
   state.lastAuditAt=raw.lastAuditAt===undefined?0:readNumber(raw.lastAuditAt,0,MAX_TIME,true);
   // Migrate older cooldown saves without erasing any accrued reserve.
@@ -262,16 +262,9 @@ export const corruptionGrossPerMinute = state =>
   (state.worldEconomyEnabled?(state.mobilizationHouses||0)*.18+(state.ideologyInstitutes||0)*.42:0)+
   (state.bilateralAgreements||0)*.10+
   (state.worldEconomyEnabled?(state.publicNeedsPending||0)*.06+diplomaticCorruptionPerMinute(state):0);
-/** Institutional oversight reduces incoming corruption but never erases an
- * existing stock for free. Each investment has a visible incremental benefit,
- * even at the highest level, and the total passive rate stays positive.
- * Hourly audits remain the mechanism for reducing existing corruption.
- */
-export const TRANSPARENCY_PREVENTION_PER_HOUSE=.10;
-export const INSPECTORATE_FLOW_REDUCTION_PER_UNIT=.05;
 /** Cooperative businesses mitigate new corruption rather than erasing the
  * historical stock. Diminishing returns cap each category; the three types
- * together cannot prevent more than 50% of what civic oversight leaves.
+ * together cannot prevent more than 50% of new corruption.
  * Existing owned businesses contribute automatically after updating a save.
  */
 export const COOPERATIVE_CORRUPTION_PREVENTION=Object.freeze({
@@ -287,15 +280,11 @@ export function getCooperativePrevention(state){
 }
 export function getCorruptionBreakdown(state){
  const gross=corruptionGrossPerMinute(state);
- const houses=state.transparencyHouses||0,inspectors=state.citizensInspectorates||0;
- const prevention=state.worldEconomyEnabled?Math.min(.69,Math.min(6,houses)*TRANSPARENCY_PREVENTION_PER_HOUSE+Math.max(0,houses-6)*.03):0;
- const inspectorateReduction=state.worldEconomyEnabled?Math.min(.72,Math.min(12,inspectors)*INSPECTORATE_FLOW_REDUCTION_PER_UNIT+Math.max(0,inspectors-12)*.02):0;
+ // Civic institutions are permanent diplomatic prerequisites, not passive bonuses.
  const cooperativePrevention=getCooperativePrevention(state);
- const afterTransparency=gross*(1-prevention);
- const intercepted=afterTransparency*inspectorateReduction;
- const cooperativeIntercepted=(afterTransparency-intercepted)*cooperativePrevention;
- return {gross,prevention,inspectorateReduction,intercepted,cooperativePrevention,
-  cooperativeIntercepted,recovery:0,net:Math.max(0,afterTransparency-intercepted-cooperativeIntercepted)};
+ const cooperativeIntercepted=gross*cooperativePrevention;
+ return {gross,prevention:0,inspectorateReduction:0,intercepted:0,cooperativePrevention,
+  cooperativeIntercepted,recovery:0,net:Math.max(0,gross-cooperativeIntercepted)};
 }
 export const corruptionPerMinute=state=>getCorruptionBreakdown(state).net;
 
@@ -352,8 +341,8 @@ export const PUBLIC_PROJECTS=Object.freeze({
  transport:Object.freeze({name:'Développer les transports publics',description:'Améliore durablement les revenus des activités grâce à une meilleure desserte.'}),
  housing:Object.freeze({name:'Construire des logements coopératifs',description:'Protège progressivement les recettes publiques pendant les crises.'}),
  audit:Object.freeze({name:'Contrôle des comptes',description:'Une inspection réduit de 30 % la corruption existante. Une charge revient chaque heure et cinq peuvent être mises en réserve.'}),
- transparency:Object.freeze({name:'Maisons de la transparence',description:'Réduisent durablement le risque de corruption lié aux activités.'}),
- inspectorates:Object.freeze({name:'Inspections citoyennes',description:'Freinent la corruption nouvelle en surveillant les activités ; les contrôles des comptes réduisent le stock existant.'}),
+ transparency:Object.freeze({name:'Maisons de la transparence',description:'Une seule maison, utile pour résoudre certains événements diplomatiques. Aucun effet passif sur la corruption.'}),
+ inspectorates:Object.freeze({name:'Inspections citoyennes',description:'Une seule institution, utile pour résoudre certains événements diplomatiques. Aucun effet passif sur la corruption.'}),
  maintenance:Object.freeze({name:'Entretenir les infrastructures',description:'Remet les équipements en état et soulage les tensions économiques.'}),
  needs:Object.freeze({name:'Répondre aux besoins collectifs',description:'Finance les nouveaux besoins issus du développement du pays.'}),
 });
@@ -398,16 +387,9 @@ export function getPublicProgramCaps(state){
   id,Math.max(levels[id],Math.min(rule.hard,rule.base+rule.step*stages),required[id]||0)
  ]));
 }
-/** Extra civic institutions unlock gradually as the wider economy develops.
- * Benefits above historical caps are smaller so corruption cannot vanish.
- */
-export function getIntegrityInstitutionCaps(state){
- const score=getPublicNeedScore(state);
- const stages=[8,14,20].filter(threshold=>score>=threshold).length;
- return {
-  transparency:Math.max(state.transparencyHouses||0,Math.min(9,6+stages)),
-  inspectorates:Math.max(state.citizensInspectorates||0,Math.min(18,12+2*stages))
- };
+/** Diplomatic institutions are unique, regardless of economic growth. */
+export function getIntegrityInstitutionCaps(){
+ return {transparency:1,inspectorates:1};
 }
 export function publicProjectOffers(state,now=Date.now()){
  const caps=getPublicProgramCaps(state);
@@ -426,8 +408,8 @@ export function publicProjectOffers(state,now=Date.now()){
   transport:{...PUBLIC_PROJECTS.transport,level:state.publicTransportLevel||0,cost:Math.ceil(180*1.55**(state.publicTransportLevel||0)),maxLevel:caps.transport,locked:(state.publicTransportLevel||0)>=caps.transport,fullyDeveloped:caps.transport===PUBLIC_PROGRAM_CAPS.transport.hard},
   housing:{...PUBLIC_PROJECTS.housing,level:state.publicHousingLevel||0,cost:Math.ceil(220*1.65**(state.publicHousingLevel||0)),maxLevel:caps.housing,locked:(state.publicHousingLevel||0)>=caps.housing,fullyDeveloped:caps.housing===PUBLIC_PROGRAM_CAPS.housing.hard},
   audit:{...PUBLIC_PROJECTS.audit,cost:Math.ceil(600*1.38**Math.min(24,state.corruptionAudits||0)+Math.min(2000,(state.corruption||0)*18)),locked:(state.corruption||0)<.01||!auditCooldown.ready,cooldownMs:auditCooldown.remainingMs,cooldownActive:!auditCooldown.ready,charges:auditCooldown.charges,maxCharges:auditCooldown.maxCharges,nextChargeAt:auditCooldown.nextAt},
-  transparency:{...PUBLIC_PROJECTS.transparency,level:state.transparencyHouses||0,maxLevel:integrityCaps.transparency,cost:Math.ceil(480*1.85**(state.transparencyHouses||0)),locked:(state.transparencyHouses||0)>=integrityCaps.transparency,fullyDeveloped:integrityCaps.transparency===9},
-  inspectorates:{...PUBLIC_PROJECTS.inspectorates,level:state.citizensInspectorates||0,maxLevel:integrityCaps.inspectorates,cost:Math.ceil(700*1.65**(state.citizensInspectorates||0)),locked:(state.citizensInspectorates||0)>=integrityCaps.inspectorates,fullyDeveloped:integrityCaps.inspectorates===18},
+  transparency:{...PUBLIC_PROJECTS.transparency,level:Math.min(1,state.transparencyHouses||0),maxLevel:integrityCaps.transparency,cost:480,locked:(state.transparencyHouses||0)>=integrityCaps.transparency,fullyDeveloped:true},
+  inspectorates:{...PUBLIC_PROJECTS.inspectorates,level:Math.min(1,state.citizensInspectorates||0),maxLevel:integrityCaps.inspectorates,cost:700,locked:(state.citizensInspectorates||0)>=integrityCaps.inspectorates,fullyDeveloped:true},
   maintenance:{...PUBLIC_PROJECTS.maintenance,cost:Math.ceil(160+Math.min(900,(state.taxSteps||0)/30+(state.productionSteps||0)/40)),locked:(state.taxSteps||0)<250&&(state.productionSteps||0)<250},
   needs:{...PUBLIC_PROJECTS.needs,name:needType.name,description:needType.detail,pending:needs,
    cost:Math.ceil(150+Math.min(5000,((state.publicNeedsResolved||0)+1)*65+getPublicNeedScore(state)*25)),locked:needs===0},
@@ -884,7 +866,7 @@ const scenarios = [
     id: 'public-contracts', stage: 'network', name: 'Marchés publics contestés',
     description: 'Plusieurs délégations demandent des preuves que les contrats communs ont été attribués équitablement.',
     corruptionPerMinute: .32,
-    requirements: [['transparencyHouses', 2], ['citizensInspectorates', 3], ['grocery', 2]],
+    requirements: [['transparencyHouses', 1], ['citizensInspectorates', 1], ['grocery', 2]],
   },
   {
     id: 'cross-border-housing', stage: 'network', name: 'Crise du logement frontalier',
@@ -896,13 +878,13 @@ const scenarios = [
     id: 'exit-movement', stage: 'complete', name: 'Mouvement de rupture de la coopération',
     description: 'Des militants capitalistes réclament le retrait de plusieurs pays. Des assemblées et des garanties publiques peuvent maintenir la coopération.',
     corruptionPerMinute: .7,
-    requirements: [['dissidence', 6], ['publicServicesLevel', 8], ['citizensInspectorates', 5]],
+    requirements: [['dissidence', 6], ['publicServicesLevel', 8], ['citizensInspectorates', 1]],
   },
   {
     id: 'solidarity-budget', stage: 'complete', name: 'Désaccord sur le fonds de solidarité',
     description: 'Les partenaires contestent la répartition du budget commun. Il faut renforcer le fonds, publier les comptes et garantir des réserves alimentaires.',
     corruptionPerMinute: .65,
-    requirements: [['internationalAidLevel', 6], ['transparencyHouses', 4], ['canning', 5]],
+    requirements: [['internationalAidLevel', 6], ['transparencyHouses', 1], ['canning', 5]],
   },
   {
     id: 'shared-grid', stage: 'complete', name: 'Panne du réseau intercontinental',

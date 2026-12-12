@@ -30,13 +30,13 @@ test('two political institution types make passive communism AND passive corrupt
  close(s.communism,before+.35);
  close(s.corruption,4+.60);
 });
-test('existing anticorruption measures may slow the increase but cannot reverse it passively',()=>{
+test('unique diplomatic institutions do not passively offset political corruption',()=>{
  const s=ready();
  buyIdeologyInstitution(s,'mobilization');
  buyIdeologyInstitution(s,'institute');
- for(let i=0;i<6;i++)assert.equal(spendPublicBudget(s,'transparency').ok,true);
- for(let i=0;i<12;i++)assert.equal(spendPublicBudget(s,'inspectorates').ok,true);
- close(corruptionPerMinute(s),.60*.4*.4);
+ assert.equal(spendPublicBudget(s,'transparency').ok,true);
+ assert.equal(spendPublicBudget(s,'inspectorates').ok,true);
+ close(corruptionPerMinute(s),.60);
  const prev=s.corruption;
  advance(s,NOW+60000);
  assert.ok(s.corruption>prev);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createState, hydrateState, exportState, advance, corruptionGrossPerMinute,
+  createState, hydrateState, exportState, advance, corruptionGrossPerMinute, spendPublicBudget,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
 } from '../web/runtime-anthem-v15/engine.js';
 import { chooseCountry, cooperate, COUNTRIES, createWorld, getWorldStats, USA_COUNTRY_ID } from '../web/runtime-anthem-v15/world.js';
@@ -81,7 +81,7 @@ test('an existing campaign keeps its appointment and switches to the worldwide p
   assert.equal(getDiplomaticCrisis(state).id, 'exit-movement');
   state.owned.dissidence = 6;
   state.publicServicesLevel = 8;
-  state.citizensInspectorates = 5;
+  state.citizensInspectorates = 1;
   assert.equal(resolveDiplomaticCrisis(state, due, firstRoll), true);
   assert.equal(advanceDiplomacy(state, world.partners.length, complete, state.diplomacy.nextAt, firstRoll), true);
   assert.equal(getDiplomaticCrisis(state).id, 'solidarity-budget');
@@ -111,4 +111,27 @@ test('all nine randomly selectable scenarios have distinct requirements and Engl
   }
   assert.equal(seen.size, 9);
   assert.equal(requirements.size, 9);
+});
+
+test('all four civic crises resolve with one of each required institution, without consuming it',()=>{
+  const state=fresh();state.publicBudget=1e9;
+  for(const id of ['conflicting-news','public-contracts','exit-movement','solidarity-budget']){
+    state.diplomacy.activeId=id;
+    const crisis=getDiplomaticCrisis(state);
+    for(const {item,level} of crisis.requirements){
+      if(item==='transparencyHouses'||item==='citizensInspectorates'){
+        assert.equal(level,1);
+        const project=item==='transparencyHouses'?'transparency':'inspectorates';
+        if(!state[item]){
+          assert.equal(getDiplomaticCrisis(state).ready,false);
+          assert.equal(spendPublicBudget(state,project).ok,true);
+        }
+      } else if(Object.hasOwn(state,item)) state[item]=level;
+      else state.owned[item]=level;
+    }
+    assert.equal(getDiplomaticCrisis(state).ready,true);
+    assert.equal(resolveDiplomaticCrisis(state,now,firstRoll),true);
+    assert.equal(state.transparencyHouses,1);
+    if(id!=='conflicting-news')assert.equal(state.citizensInspectorates,1);
+  }
 });

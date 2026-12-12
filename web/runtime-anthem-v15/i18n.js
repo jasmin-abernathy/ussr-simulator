@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-09-plan-reward-1';
+import { EN } from './translations-en.js?v=2026-12-12-unique-institutions-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -336,16 +336,12 @@ const PATTERN_ROWS = [
     "⚠ {0} problem underway · public services need support."
   ],
   [
-    "🛡️ Prévention : {0} % par la transparence, {1} % du reste par les inspections, puis {2} % du reste par les coopératives (max {3} %) · corruption nouvelle : +{4} /min",
-    "🛡️ Prevention: {0}% through transparency, {1}% of the remainder through inspections, then {2}% of the remainder through cooperatives (max {3}%) · new corruption: +{4}/min"
+    "🛡️ Prévention : {0} % par les coopératives (max {1} %) · corruption nouvelle : +{2} /min",
+    "🛡️ Prevention: {0}% through cooperatives (max {1}%) · new corruption: +{2}/min"
   ],
   [
-    "{0}/{1} établissements · {2} % de corruption nouvelle évitée",
-    "{0}/{1} centres · {2}% of new corruption prevented"
-  ],
-  [
-    "{0}/{1} établissements · {2} % du reste de corruption nouvelle évitée",
-    "{0}/{1} centres · {2}% of remaining new corruption prevented"
+    "{0}/{1} · Requis pour certains événements diplomatiques",
+    "{0}/{1} · Required for certain diplomatic events"
   ],
   [
     "{0} besoins collectifs en attente · les équipements demandent du soutien",

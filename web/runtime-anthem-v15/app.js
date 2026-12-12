@@ -1,12 +1,12 @@
-const APP_VERSION='2026-12-09-plan-reward-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-09-plan-reward-1';
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-09-plan-reward-1';
+const APP_VERSION='2026-12-12-unique-institutions-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-12-unique-institutions-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-unique-institutions-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityCorruptionRate, CORRUPTION_PURCHASE, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, COMMUNISM_PURCHASE_PENALTY, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-09-plan-reward-1';
+} from './engine.js?v=2026-12-12-unique-institutions-1';
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-11-28-anthem-hidden-penalty-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
@@ -717,8 +717,8 @@ function render() {
     '✓ Situation stable · aucun incident à gérer pour le moment.');
   $('public-crises')?.classList.toggle('has-crisis',stats.crisesPending>0);
   const integrity=stats.corruptionBreakdown;
-  setText($('public-integrity-status'),`🛡️ Prévention : ${format(integrity.prevention*100)} % par la transparence, ${format(integrity.inspectorateReduction*100)} % du reste par les inspections, puis ${format(integrity.cooperativePrevention*100)} % du reste par les coopératives (max ${format(COOPERATIVE_PREVENTION_MAX*100)} %) · corruption nouvelle : +${format(integrity.net)} /min`);
-  $('public-integrity-status')?.classList.toggle('is-improving',integrity.prevention>0||integrity.inspectorateReduction>0||integrity.cooperativePrevention>0);
+  setText($('public-integrity-status'),`🛡️ Prévention : ${format(integrity.cooperativePrevention*100)} % par les coopératives (max ${format(COOPERATIVE_PREVENTION_MAX*100)} %) · corruption nouvelle : +${format(integrity.net)} /min`);
+  $('public-integrity-status')?.classList.toggle('is-improving',integrity.cooperativePrevention>0);
   const projects=stats.publicProjects;
   const needs=projects.needs;
   if($('public-needs-card'))$('public-needs-card').hidden=!needs.pending;
@@ -727,8 +727,7 @@ function render() {
   for(const name of ['services','solidarity','crisis','transport','housing','audit','maintenance','needs','transparency','inspectorates']){
     const offer=projects[name];
     const button=$('public-project-'+name);
-    const progress=name==='transparency'?`${offer.level}/${offer.maxLevel} établissements · ${format(Math.min(6,offer.level)*10+Math.max(0,offer.level-6)*3)} % de corruption nouvelle évitée`:
-      name==='inspectorates'?`${offer.level}/${offer.maxLevel} établissements · ${format(Math.min(12,offer.level)*5+Math.max(0,offer.level-12)*2)} % du reste de corruption nouvelle évitée`:
+    const progress=['transparency','inspectorates'].includes(name)?`${offer.level}/${offer.maxLevel} · Requis pour certains événements diplomatiques`:
       name==='needs'?`${offer.pending} besoin${offer.pending>1?'s':''} collectif${offer.pending>1?'s':''} en attente · les équipements demandent du soutien`:
       name==='crisis'?`${stats.crisesPending} intervention${stats.crisesPending>1?'s':''} nécessaire${stats.crisesPending>1?'s':''}`:
       name==='audit'?`${offer.charges}/${offer.maxCharges} inspections en réserve · ${offer.charges===offer.maxCharges?'réserve pleine':`prochaine charge dans ${duration(offer.cooldownMs)}`} · −30 % de corruption par inspection`:

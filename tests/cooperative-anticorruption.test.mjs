@@ -43,12 +43,12 @@ test('per-type limits and overall cap prevent making all new corruption vanish',
  close(b.net,b.gross*.5);
  assert.equal(b.cooperativePrevention,.5);
 });
-test('cooperative prevention stacks multiplicatively with public measures and never reduces the historical stock',()=>{
+test('cooperative prevention is unchanged by diplomatic institutions and never reduces the historical stock',()=>{
  const s=world();s.corruption=100;s.owned.gum=10;s.owned.grocery=5;
- s.transparencyHouses=3;s.citizensInspectorates=3;
+ s.transparencyHouses=1;s.citizensInspectorates=1;
  const b=getCorruptionBreakdown(s);
  close(b.cooperativePrevention,.10);
- close(b.net,b.gross*.7*.85*.9);
+ close(b.net,b.gross*.9);
  const before=s.corruption;
  advance(s,NOW+60000);
  close(s.corruption,before+b.net);
