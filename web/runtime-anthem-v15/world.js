@@ -1,4 +1,4 @@
-import {getCommunismPerMinute,applyCommunismPenalty} from './engine.js?v=2026-11-28-anthem-hidden-penalty-1';
+import {getCommunismPerMinute,applyCommunismPenalty} from './engine.js?v=2026-12-12-wave-progression-1';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
 // Independent cooperative-world expansion, not part of the 2016 historical engine.
@@ -118,7 +118,22 @@ function getCampaign(origin){
   waves.push(current);
   for(const c of current)byWave.set(c.id,waves.length);
  }
- const result={order:Object.freeze(order),waves:Object.freeze(waves),byWave};
+ // Each wave starts above the highest actual threshold in the previous wave.
+ // Use the maximum instead of purchase order so leaving an easy country last
+ // cannot lower the next wave. Derived from geography; old saves need no migration.
+ const byThreshold=new Map();
+ let offset=0;
+ for(const wave of waves){
+  let peak=offset;
+  for(const country of wave){
+   if(country.id===origin)continue;
+   const threshold=offset+getPoliticalDifficulty(country).threshold;
+   byThreshold.set(country.id,threshold);
+   peak=Math.max(peak,threshold);
+  }
+  offset=peak;
+ }
+ const result={order:Object.freeze(order),waves:Object.freeze(waves),byWave,byThreshold};
  waveCache.set(origin,result);
  return result;
 }
@@ -174,8 +189,9 @@ export function getCooperation(w,state,id){
   const c=byId.get(id);if(!c)return null;
   const index=Number(id);
   const political=getPoliticalDifficulty(c);
-  const threshold=political.threshold;
-  const baseCost=id===USA_COUNTRY_ID?USA_COOPERATION_COST:Math.round((1500+threshold*6.5)/50)*50;
+  const threshold=getCampaign(w.origin)?.byThreshold.get(id)??political.threshold;
+  // Only the communism requirement scales with waves; cash pricing and solidarity stay unchanged.
+  const baseCost=id===USA_COUNTRY_ID?USA_COOPERATION_COST:Math.round((1500+political.threshold*6.5)/50)*50;
   const cost=Math.ceil(baseCost*(1-Math.min(.40,(state.internationalAidLevel||0)*.05)-Math.min(.03,Math.max(0,(state.internationalAidLevel||0)-8)*.01)));
   const joined=w.partners.includes(id),home=w.origin===id;
   const unlocked=home||joined||isCountryVisible(w,id);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createState,advance,exportState,hydrateState,getBusinessEconomy,getStats,buyActivity} from '../web/engine.js';
-import {COUNTRIES,createWorld,hydrateWorld,chooseCountry,getBureaucracyOffer,buyBureaucracy,getBilateralOffer,buyBilateralAgreement,getUSImportOffer,buyUSImports,cooperate} from '../web/world.js';
+import {COUNTRIES,createWorld,hydrateWorld,chooseCountry,getBureaucracyOffer,buyBureaucracy,getBilateralOffer,buyBilateralAgreement,getUSImportOffer,buyUSImports,getCooperation,cooperate} from '../web/world.js';
 const NOW=1700000000000;
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
 test('ordinary factories do not silently purchase import establishments or public-sector investments',()=>{
@@ -21,6 +21,7 @@ test('American import establishments are purchased separately and corrupt only w
  assert.equal(getStats(state).corruptionPerMinute,.05);
  const cash=state.cash;advance(state,NOW+60000);assert.ok(state.cash>cash);assert.ok(state.corruption>5);
  world.partners=COUNTRIES.filter(c=>c.id!==world.origin&&c.id!=='14').map(c=>c.id);
+ state.communism=getCooperation(world,state,'14').threshold;
  assert.equal(cooperate(world,state,'14').ok,true);
  assert.equal(getUSImportOffer(world,state).corruptionOnPurchase,0);
  const previous=state.corruption;

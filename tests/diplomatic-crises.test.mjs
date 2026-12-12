@@ -4,7 +4,7 @@ import {
   createState, hydrateState, exportState, advance, corruptionGrossPerMinute, spendPublicBudget,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
 } from '../web/runtime-anthem-v15/engine.js';
-import { chooseCountry, cooperate, COUNTRIES, createWorld, getWorldStats, USA_COUNTRY_ID } from '../web/runtime-anthem-v15/world.js';
+import { chooseCountry, cooperate, getCooperation, COUNTRIES, createWorld, getWorldStats, USA_COUNTRY_ID } from '../web/runtime-anthem-v15/world.js';
 import { translate } from '../web/runtime-anthem-v15/i18n.js';
 import { EN } from '../web/runtime-anthem-v15/translations-en.js';
 
@@ -73,6 +73,7 @@ test('an existing campaign keeps its appointment and switches to the worldwide p
   assert.equal(getWorldStats(world).totalJoined, 194);
   advanceDiplomacy(state, world.partners.length, false, now, firstRoll);
   const due = state.diplomacy.nextAt;
+  state.communism = getCooperation(world,state,USA_COUNTRY_ID).threshold;
   assert.equal(cooperate(world, state, USA_COUNTRY_ID).ok, true);
   const complete = getWorldStats(world).totalJoined === COUNTRIES.length;
   assert.equal(complete, true);

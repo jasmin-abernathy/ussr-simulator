@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-unique-institutions-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-wave-progression-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;

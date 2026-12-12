@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COUNTRIES,createWorld,chooseCountry,getCooperation,rankCountriesByDifficulty,getPoliticalDifficulty,POLITICAL_DIFFICULTY,USA_COUNTRY_ID,USA_COOPERATION_COST,USA_COMMUNISM_THRESHOLD,hydrateWorld } from '../web/world.js';
+import { COUNTRIES,createWorld,chooseCountry,getCooperation,rankCountriesByDifficulty,getPoliticalDifficulty,getCountryWave,POLITICAL_DIFFICULTY,USA_COUNTRY_ID,USA_COOPERATION_COST,USA_COMMUNISM_THRESHOLD,hydrateWorld } from '../web/world.js';
 import {createState} from '../web/engine.js';
 test('every one of the 195 countries has explicit fictional political thresholds and context',()=>{
  assert.equal(COUNTRIES.length,195);
@@ -27,14 +27,17 @@ test('cooperation lists sort by political thresholds, never country array index'
  const europe=rankCountriesByDifficulty(COUNTRIES.filter(c=>c.region==='Europe'));
  assert.ok(europe.findIndex(c=>c.name==='Grèce')<europe.findIndex(c=>c.name==='Allemagne'));
 });
-test('cash cost and political requirement are aligned; America remains unique final challenge',()=>{
+test('base cash price remains unchanged; progressive political thresholds keep America as the unique final challenge',()=>{
  const w=createWorld(),s=createState(1700000000000);chooseCountry(w,'0');
  const usa=getCooperation(w,s,USA_COUNTRY_ID);
- assert.equal(usa.threshold,USA_COMMUNISM_THRESHOLD);
+ assert.ok(usa.threshold>USA_COMMUNISM_THRESHOLD);
  assert.equal(usa.cost,USA_COOPERATION_COST);
  for(const country of COUNTRIES.filter(c=>c.id!==USA_COUNTRY_ID&&c.id!==w.origin)){
   const offer=getCooperation(w,s,country.id);
-  assert.equal(offer.threshold,getPoliticalDifficulty(country).threshold);
+  const base=getPoliticalDifficulty(country).threshold;
+  assert.equal(offer.cost,Math.round((1500+base*6.5)/50)*50);
+  if(getCountryWave(w,country.id)===1)assert.equal(offer.threshold,base);
+  else assert.ok(offer.threshold>base);
   assert.ok(offer.threshold<usa.threshold&&offer.cost<usa.cost);
  }
  assert.ok(getCooperation(w,s,'2').cost<getCooperation(w,s,'1').cost);

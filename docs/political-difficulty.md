@@ -1,6 +1,6 @@
 # Barème géopolitique fictif — Communist World Simulator
 
-Les seuils sont des valeurs de gameplay, **pas** des prévisions électorales, une évaluation des habitants ni une mesure scientifique de leur désir de changement de régime. Leur objet est de favoriser une progression non alphabétique, plausible au regard des traditions de gauche, des institutions, des mouvements sociaux et des spécificités historiques. Le coût en roubles est aligné sur le seuil politique, mais les points de communisme ne sont pas consommés. Les régimes à parti communiste unique ne sont pas automatiquement des membres de la coopération mondiale : la mécanique simule la création d'accords entre pays, pas un jugement sur leur régime.
+Les seuils sont des valeurs de gameplay, **pas** des prévisions électorales, une évaluation des habitants ni une mesure scientifique de leur désir de changement de régime. Leur objet est de favoriser une progression non alphabétique, plausible au regard des traditions de gauche, des institutions, des mouvements sociaux et des spécificités historiques. Le coût en roubles reste aligné sur le seuil politique de base, mais les points de communisme ne sont pas consommés. À partir de la deuxième vague, le seuil de chaque pays ajoute le plus haut seuil de la vague précédente. Les régimes à parti communiste unique ne sont pas automatiquement des membres de la coopération mondiale : la mécanique simule la création d'accords entre pays, pas un jugement sur leur régime.
 
 Sources documentaires utilisées pour cadrer les comparaisons :
 - Radical left movements in Spain, Greece and Portugal: https://www.tandfonline.com/doi/full/10.1080/13608746.2024.2439247
@@ -10,4 +10,4 @@ Sources documentaires utilisées pour cadrer les comparaisons :
 
 Ces sources éclairent des exemples, pas les 49 scores : **chaque valeur est un choix de conception**, à rééquilibrer d'après les essais. Aucun classement ne prétend quantifier les opinions des citoyens.
 
-Barème utilisé : seuil détaillé dans `web/world.js`, coût en roubles = arrondi aux 50 ₽ de `1 500 + 6,5 × seuil` (exception américaine : seuil 100 000, coût 50 millions ₽). France peut rester origine ; les États-Unis ne le peuvent pas. La progression et les sauvegardes restent inchangées.
+Barème utilisé : seuil détaillé dans `web/world.js`, coût en roubles = arrondi aux 50 ₽ de `1 500 + 6,5 × seuil de base` (exception américaine : seuil de base 100 000, coût 50 millions ₽). France peut rester origine ; les États-Unis ne le peuvent pas. Les partenaires déjà acquis et le format des sauvegardes restent inchangés.
