@@ -72,6 +72,8 @@
     html[data-download-guide] body { padding-bottom: 0; }
     html[data-download-guide] body > :not(.download-page) { display: none !important; }
     html[data-download-guide] .download-page { display: block; }
+  .top-download { display:flex; justify-content:center; padding:16px 16px 0; text-align:center; }
+  .top-download .primary-button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; text-decoration:none; }
   .native-app .web-only, html[data-native-app] .web-only { display:none !important; }
   .header-language { display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:0 6px; border:1px solid var(--line); color:var(--ink); font-weight:800; font-size:12px; text-decoration:none; border-radius:8px; }
   .language-setting { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 16px; padding:12px; border:1px solid var(--line); border-radius:12px; }
@@ -104,6 +106,10 @@
       <button class="icon-button" id="settings-button" type="button" aria-label="Options de la partie" title="Options de la partie"><svg aria-hidden="true"><use href="./assets/symbols.svg#gear"></use></svg></button>
     </div>
   </header>
+
+  <div class="top-download web-only">
+    <a class="primary-button" href="./?page=telechargement">Télécharger l’APK Android</a>
+  </div>
 
   <main class="game-layout">
     <section class="command-column" aria-labelledby="command-title">
