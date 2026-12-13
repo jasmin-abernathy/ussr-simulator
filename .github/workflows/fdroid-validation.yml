@@ -1,0 +1,194 @@
+name: F-Droid 0.1.31 validation
+on:
+  push:
+    branches: [fdroid/validation-0.1.31]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d91241c217570c4b22911924c687a07354e47e0e
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install official scanner and tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg librsvg2-bin libmagic1
+          python -m venv "$RUNNER_TEMP/fdroid-venv"
+          "$RUNNER_TEMP/fdroid-venv/bin/pip" install 'fdroidserver==2.4.6'
+          echo "$RUNNER_TEMP/fdroid-venv/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cws-fdroid-unsigned
+          run-id: 49124249895
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cws-artifact
+      - name: Scan exact unsigned APK
+        run: |
+          set -euo pipefail
+          apk=$(find "$RUNNER_TEMP/cws-artifact" -name app-release-unsigned.apk -type f)
+          test -f "$apk"
+          expected=$(awk '{print $1}' "$RUNNER_TEMP/cws-artifact/apk-sha256.txt")
+          echo "$expected  $apk" | sha256sum -c -
+          fdroid scanner --exit-code --refresh "$apk" 2>&1 | tee "$RUNNER_TEMP/apk-scan.txt"
+      - name: Prepare source as F-Droid would
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/prepare-fdroid-android.mjs
+          npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Scan prepared sources without exemptions
+        run: |
+          set -euo pipefail
+          python - <<'PY' 2>&1 | tee "$RUNNER_TEMP/source-scan.txt"
+          import logging,sys
+          from argparse import Namespace
+          from fdroidserver import scanner,common
+          logging.basicConfig(level=logging.INFO)
+          common.options = Namespace(verbose=False, quiet=False, refresh_scanner=True)
+          scanner.options = common.options
+          common.get_config()
+          n = scanner.scan_source('.')
+          print(f'F-Droid source scanner: {n} fatal problems')
+          sys.exit(bool(n))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fdroid-scan-reports
+          path: |
+            ${{ runner.temp }}/apk-scan.txt
+            ${{ runner.temp }}/source-scan.txt
+          if-no-files-found: warn
+  android-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cws-fdroid-unsigned
+          run-id: 49124249895
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/cws-artifact
+      - name: Sign a disposable emulator-only copy
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          apk=$(find "$RUNNER_TEMP/cws-artifact" -name app-release-unsigned.apk -type f)
+          expected=$(awk '{print $1}' "$RUNNER_TEMP/cws-artifact/apk-sha256.txt")
+          echo "$expected  $apk" | sha256sum -c -
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -storepass androidtestonly -keypass androidtestonly -alias ci-test -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Temporary CI smoke test" -noprompt
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:androidtestonly --out "$RUNNER_TEMP/test.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify "$RUNNER_TEMP/test.apk"
+          rm -f "$RUNNER_TEMP/test.p12" "$RUNNER_TEMP/aligned.apk"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Create offline Android smoke test
+        run: |
+          cat > "$RUNNER_TEMP/smoke.py" <<'PY'
+          import subprocess, time, re, os, xml.etree.ElementTree as ET
+          app = 'org.lepotager.communistworld'
+          def adb(*args, timeout=45, check=True):
+              p = subprocess.run(['adb', *args], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+              if check and p.returncode: raise RuntimeError(p.stdout)
+              return p.stdout
+          def nodes():
+              adb('shell','uiautomator','dump','/sdcard/cws-window.xml',check=False,timeout=20)
+              return list(ET.fromstring(adb('shell','cat','/sdcard/cws-window.xml')).iter('node'))
+          def find(term, timeout=45):
+              end = time.time()+timeout
+              seen = []
+              while time.time()<end:
+                  try:
+                      current=nodes()
+                      seen=[n.get('text','')+' '+n.get('content-desc','') for n in current]
+                      for n in current:
+                          txt=n.get('text','')+' '+n.get('content-desc','')
+                          if term.casefold() in txt.casefold() and n.get('bounds') and n.get('bounds')!='[0,0][0,0]':
+                              return n
+                  except (ET.ParseError,RuntimeError,subprocess.TimeoutExpired): pass
+                  time.sleep(1)
+              raise AssertionError('Missing '+term+'; visible: '+str(seen))
+          def tap(term):
+              n=find(term)
+              x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
+              adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+              time.sleep(1)
+          def start():
+              adb('shell','am','start','-W','-n',app+'/.MainActivity')
+              time.sleep(2)
+          try:
+              adb('install','-r',os.path.join(os.environ['RUNNER_TEMP'],'test.apk'))
+              adb('shell','settings','put','global','airplane_mode_on','1')
+              adb('shell','am','broadcast','-a','android.intent.action.AIRPLANE_MODE','--ez','state','true',check=False)
+              adb('shell','svc','wifi','disable')
+              adb('shell','svc','data','disable')
+              start()
+              try:
+                  find('Start in this country',25)
+              except AssertionError:
+                  tap('English')
+              tap('Start in this country')
+              find('Game settings')
+              tap('Game settings')
+              find('Export save')
+              find('Import save')
+              tap('English')
+              tap('Français')
+              # The language change reloads the same local save.
+              find('Options de la partie')
+              tap('Options de la partie')
+              find('Exporter la sauvegarde')
+              find('Importer une sauvegarde')
+              tap('Fermer les options')
+              adb('shell','am','force-stop',app)
+              start()
+              find('Options de la partie')
+              tap('Options de la partie')
+              find('Exporter la sauvegarde')
+              print('PASS: exact APK starts offline, English UI, French UI, save controls and language/origin persist after relaunch.')
+          finally:
+              with open(os.path.join(os.environ['RUNNER_TEMP'],'smoke-ui.png'),'wb') as f:
+                  subprocess.run(['adb','exec-out','screencap','-p'],stdout=f,check=False)
+              with open(os.path.join(os.environ['RUNNER_TEMP'],'smoke-log.txt'),'w') as f:
+                  f.write(adb('logcat','-d','-t','4000',check=False))
+          PY
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python "$RUNNER_TEMP/smoke.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke-reports
+          path: |
+            ${{ runner.temp }}/smoke-ui.png
+            ${{ runner.temp }}/smoke-log.txt
+          if-no-files-found: warn
