@@ -19,9 +19,9 @@ Immutable source candidate: `d91241c217570c4b22911924c687a07354e47e0e`.
 - Verify the new APK in both languages, in airplane mode, with import/export and the unchanged anthem and bonus behavior.
 - Recipe points to the exact tested commit, with Node >=22 and JDK 21 installation based on existing Debian/F-Droid recipes. F-Droid build-server verification remains to be done.
 - Checked F-Droid package web search and searched the RFP tracker (open and closed requests) by exact game title and application ID; no duplicate located.
-- Do not tick unchecked requirements. No request has been filed.
+- Submitted on 2026-12-13: [F-Droid RFP #5011](https://gitlab.com/fdroid/rfp/-/work_items/5011). The technical result and the Commons recording declaration were disclosed; the inclusion-criteria checkbox remains unchecked for maintainer review, and the optional donation checkbox remains unchecked.
 
-## Draft request for packaging
+## Submitted request for packaging — reference text
 
 Title: Communist World Simulator
 
