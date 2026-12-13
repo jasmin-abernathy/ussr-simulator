@@ -124,7 +124,7 @@ jobs:
                   try:
                       current=nodes()
                       seen=[n.get('text','')+' '+n.get('content-desc','') for n in current]
-                      for n in current:
+                      for n in sorted(current, key=lambda node: (node.get('clickable') != 'true', node.get('class') not in ('android.widget.Spinner','android.widget.Button'))):
                           txt=n.get('text','')+' '+n.get('content-desc','')
                           if term.casefold() in txt.casefold() and n.get('bounds') and n.get('bounds')!='[0,0][0,0]':
                               return n
@@ -155,7 +155,7 @@ jobs:
               tap('Game settings')
               find('Export save')
               find('Import save')
-              tap('English')
+              tap('Game language')
               tap('Français')
               # The language change reloads the same local save.
               find('Options de la partie')
