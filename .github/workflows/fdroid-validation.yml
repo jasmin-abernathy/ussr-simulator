@@ -124,6 +124,15 @@ jobs:
                   try:
                       current=nodes()
                       seen=[n.get('text','')+' '+n.get('content-desc','') for n in current]
+                      if any('Quickstep' in value and "responding" in value for value in seen):
+                          for n in current:
+                              if n.get('text') == 'Close app':
+                                  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
+                                  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+                                  break
+                          adb('shell','am','force-stop','com.android.launcher3',check=False)
+                          start()
+                          continue
                       for n in sorted(current, key=lambda node: (node.get('clickable') != 'true', node.get('class') not in ('android.widget.Spinner','android.widget.Button'))):
                           txt=n.get('text','')+' '+n.get('content-desc','')
                           if term.casefold() in txt.casefold() and n.get('bounds') and n.get('bounds')!='[0,0][0,0]':
@@ -137,7 +146,9 @@ jobs:
               adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
               time.sleep(1)
           def start():
-              adb('shell','am','start','-W','-n',app+'/.MainActivity')
+              adb('shell','input','keyevent','KEYCODE_WAKEUP',check=False)
+              adb('shell','wm','dismiss-keyguard',check=False)
+              print(adb('shell','am','start','-W','-n',app+'/.MainActivity'))
               time.sleep(2)
           try:
               adb('install','-r',os.path.join(os.environ['RUNNER_TEMP'],'test.apk'))
@@ -177,12 +188,12 @@ jobs:
           PY
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: default
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -cores 4
           script: python "$RUNNER_TEMP/smoke.py"
       - uses: actions/upload-artifact@v4
         if: always()
