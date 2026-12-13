@@ -10,25 +10,42 @@ Donate: https://revolut.me/jasumino
 RepoType: git
 Repo: https://github.com/jasmin-abernathy/ussr-simulator.git
 
-# Draft: replace the branch with the reviewed immutable commit before submission.
-# Node 22+ and JDK 21 must be provisioned on the F-Droid build server.
 Builds:
   - versionName: 0.1.31
     versionCode: 31
-    disable: Pending independent build and verification of audio recording rights
-    commit: fdroid/cws-0.1.31
+    commit: d91241c217570c4b22911924c687a07354e47e0e
     subdir: android/app
-    gradle:
-      - yes
     sudo:
+      - echo 'deb https://deb.debian.org/debian trixie main' > /etc/apt/sources.list.d/trixie.list
+      - echo 'deb https://deb.debian.org/debian forky main' > /etc/apt/sources.list.d/forky.list
       - apt-get update
-      - apt-get install -y nodejs npm curl ffmpeg librsvg2-bin
-    prebuild:
+      - apt-get install -y -t trixie openjdk-21-jdk-headless
+      - apt-get install -y -t forky nodejs npm
+      - apt-get install -y curl ffmpeg librsvg2-bin
+      - update-alternatives --auto java
+      - update-alternatives --auto javac
+    init:
       - cd ../..
       - node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
       - npm ci --ignore-scripts --no-audit --no-fund
+    gradle:
+      - yes
+    prebuild:
+      - cd ../..
       - node scripts/prepare-fdroid-android.mjs
       - npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
+MaintainerNotes: |-
+  A separate source-only Git revision excludes historical compiled binaries and
+  the developer-distributed APK. Capacitor 8.7.1 is locked, Node.js >=22 and Java
+  21 are needed. No scanner exclusions are necessary in the prepared checkout.
+  fdroidserver 2.4.6 source and unsigned binary scans passed on GitHub Actions.
+  The exact French anthem recording originates from Wikimedia Commons; the
+  file's structured metadata declares CC0, and the source is marked own work
+  (1936), which should be considered in the review of recording rights.
+  See docs/ANDROID.md for the source, attribution and pinned audio checksum.
+  Recipe proposed for F-Droid build-server verification, not a reproducible
+  developer-signed APK claim.
 
 AutoUpdateMode: None
 UpdateCheckMode: None

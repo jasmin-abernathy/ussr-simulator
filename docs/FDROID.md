@@ -2,7 +2,9 @@
 
 The developer reports repeated successful manual playtesting of the published 0.1.30 game. The candidate keeps gameplay, save formats, package ID and the French anthem. French and English use one app and one save. It fills in recent English translations and follows supported device languages. The published Android APK and master branch remain unchanged.
 
-Source: https://github.com/jasmin-abernathy/ussr-simulator/tree/fdroid/cws-0.1.31
+Source: https://github.com/jasmin-abernathy/ussr-simulator/tree/d91241c217570c4b22911924c687a07354e47e0e
+
+Immutable source candidate: `d91241c217570c4b22911924c687a07354e47e0e`.
 
 ## Checklist
 
@@ -11,12 +13,12 @@ Source: https://github.com/jasmin-abernathy/ussr-simulator/tree/fdroid/cws-0.1.3
 - Historical prebuilt binaries and published APK excluded from the candidate checkout.
 - Direct APK download links are removed from native packaging.
 - French and English Fastlane descriptions and icon.
-- Check CI's actual unsigned source build result, package ID, version, audio digest and dependency tree before submission.
+- Passed independent unsigned source build and version/package/dependency/hash checks: [build logs](https://github.com/jasmin-abernathy/ussr-simulator/actions/runs/49124249895).
 - Confirm free redistribution rights over the exact French recording and all artwork. See ANDROID.md.
-- Review inclusion criteria and F-Droid scanner output.
+- Source and exact unsigned APK passed official fdroidserver 2.4.6 scanner (zero fatal findings; no scanner exemptions): [validation logs](https://github.com/jasmin-abernathy/ussr-simulator/actions/runs/49125156787/job/151115119482).
 - Verify the new APK in both languages, in airplane mode, with import/export and the unchanged anthem and bonus behavior.
-- Adapt the draft build recipe to the actual F-Droid build image (Node >=22, JDK 21, Gradle 8.14.3); use the immutable validated commit and enable once checks are satisfied.
-- Search the package catalog and RFP tracker for duplicates.
+- Recipe points to the exact tested commit, with Node >=22 and JDK 21 installation based on existing Debian/F-Droid recipes. F-Droid build-server verification remains to be done.
+- Checked F-Droid package web search and searched the RFP tracker (open and closed requests) by exact game title and application ID; no duplicate located.
 - Do not tick unchecked requirements. No request has been filed.
 
 ## Draft request for packaging
@@ -28,7 +30,7 @@ Source code: https://github.com/jasmin-abernathy/ussr-simulator/tree/fdroid/cws-
 Other app store: None known. Existing developer-signed APK:
 https://github.com/jasmin-abernathy/ussr-simulator/releases/tag/android-latest
 
-License: MIT (source code; recording rights review pending, see ANDROID.md).
+License: MIT (source code); the Wikimedia Commons recording is declared CC0 in the file metadata. See ANDROID.md for the attribution and recording rights evidence; request reviewer confirmation.
 Category: Games
 Summary: Manage an economy, public services and international cooperation.
 

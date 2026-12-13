@@ -50,7 +50,7 @@ Le lecteur utilise des éléments de texte indépendants de son illustration pou
 
 ## Démarrer en local
 
-**Prérequis :** Node.js 20 ou plus récent et npm.
+**Prérequis :** Node.js 22 ou plus récent et npm.
 
 ```bash
 npm install
@@ -113,3 +113,7 @@ Interface intégrale disponible en français et en anglais. Le site conserve la 
 ## F-Droid candidate
 
 The 0.1.31 source candidate is prepared separately from the published Android version. See [F-Droid preparation](docs/FDROID.md) for the build, review status, recording provenance, and submission checklist.
+
+## Soutenir le projet / Support the project
+
+Dons facultatifs, sans avantage dans le jeu / Optional donations, no in-game advantage: https://revolut.me/jasumino
