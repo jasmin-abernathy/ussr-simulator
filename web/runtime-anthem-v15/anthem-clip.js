@@ -1,5 +1,5 @@
-/** The French-language song file is physically trimmed from 00:02 to
- * 02:17 of the original Wikimedia Commons recording (135 seconds).
+/** The French-language song file is generated as the first 135 seconds of the original
+ * Wikimedia Commons recording, using the published Android build command.
  * Award the listening bonus only when this excerpt actually finishes.
  */
 export const ANTHEM_END_SECONDS = 135;

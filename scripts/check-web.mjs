@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // Validation locale de la version statique : aucune installation ni requête réseau.
-const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
+const fdroid = process.argv.includes('--fdroid');
+const webRoot = fileURLToPath(new URL(fdroid ? '../web-android/' : '../web/', import.meta.url));
 const requiredFiles = [
-  'index.html', 'styles.css', 'app.js', 'engine.js', 'game-data.js',
+  'index.html', ...(fdroid ? ['styles.css', 'app.js', 'engine.js', 'game-data.js'].map(file => 'runtime-anthem-v15/' + file) : ['styles.css', 'app.js', 'engine.js', 'game-data.js']),
   'manifest.webmanifest', 'sw.js',
 ];
 const errors = [];

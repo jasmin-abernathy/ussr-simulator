@@ -1,0 +1,7 @@
+Communist World Simulator est un jeu de gestion incrémental indépendant. Choisis ton pays de départ et développe ton économie, une activité à la fois.
+
+Arbitre entre production, fiscalité, investissements publics, progrès politique et corruption. Réalise des plans quinquennaux, résous des crises diplomatiques et étends la coopération internationale à 195 pays. Les scénarios et les seuils politiques sont des mécanismes de jeu fictifs.
+
+Joue à ton rythme, même hors connexion. Ta progression reste sur ton appareil ; tu peux exporter et importer ta sauvegarde au format JSON. Les interfaces française et anglaise sont disponibles dans les options. L'enregistrement français de L'Internationale est identique dans les deux langues.
+
+Le projet est libre et open source, développé par Le Potager du Web à partir du projet GdcGame (2016), sous licence MIT.

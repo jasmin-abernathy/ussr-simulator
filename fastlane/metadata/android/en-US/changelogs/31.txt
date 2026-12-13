@@ -1,0 +1,1 @@
+English and French interface improvements, including recent activities and inspections. The game mechanics, save format and French anthem are unchanged. Source-build preparation for F-Droid.

@@ -1,13 +1,13 @@
-const APP_VERSION='2026-12-12-mixed-politics-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-12-mixed-politics-1';
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-mixed-politics-1';
+const APP_VERSION='2026-12-13-fdroid-en-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-13-fdroid-en-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-13-fdroid-en-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityPoliticalOffer, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-12-mixed-politics-1';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-12-12-mixed-politics-1';
+} from './engine.js?v=2026-12-13-fdroid-en-1';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-12-13-fdroid-en-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -1377,7 +1377,7 @@ if (anthemAudio && anthemButton) {
       mediaSession.metadata = new MediaMetadata({
         title: t('L’Internationale'),
         artist: t('L’Internationale — chant français'),
-        album: t('Version française · Wikimedia Commons (CC0)'),
+        album: t('Version française · Wikimedia Commons'),
         artwork: [
           { src: new URL('./assets/anthem-world.png', location.href).href, sizes: '96x96', type: 'image/png' },
         ],

@@ -1,7 +1,7 @@
 {
   "appId": "org.lepotager.communistworld",
   "appName": "Communist World Simulator",
-  "webDir": "web",
+  "webDir": "web-android",
   "server": {
     "androidScheme": "https"
   },

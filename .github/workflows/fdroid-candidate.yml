@@ -1,0 +1,64 @@
+name: F-Droid source candidate
+on:
+  push:
+    branches: [fdroid/cws-0.1.31]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Prepare tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg librsvg2-bin
+      - name: Install locked dependencies and run tests
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: Prepare source-only Android app
+        run: node scripts/prepare-fdroid-android.mjs
+      - name: Build unsigned release
+        run: gradle -p android --no-daemon assembleRelease
+      - name: Check candidate
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt" dump badging "$apk" | tee badging.txt
+          grep -F "package: name='org.lepotager.communistworld' versionCode='31' versionName='0.1.31'" badging.txt
+          ! grep -q '^application-debuggable' badging.txt
+          if "$tools/apksigner" verify "$apk"; then echo "Unexpected signature"; exit 1; fi
+          unzip -l "$apk" > apk-files.txt
+          grep -F 'assets/public/assets/internationale-francaise-extrait-135s.mp3' apk-files.txt
+          ! grep -E '\.apk(\.sha256)?$' apk-files.txt
+          gradle -p android --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > dependencies.txt
+          ! grep -E 'com\.google\.(firebase|android\.gms)' dependencies.txt
+          unzip -p "$apk" assets/public/assets/internationale-francaise-extrait-135s.mp3 | sha256sum | tee anthem-sha256.txt
+          sha256sum "$apk" > apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cws-fdroid-unsigned
+          path: |
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            badging.txt
+            apk-files.txt
+            dependencies.txt
+            anthem-sha256.txt
+            apk-sha256.txt
+          if-no-files-found: error

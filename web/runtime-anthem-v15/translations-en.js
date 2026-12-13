@@ -1,5 +1,6 @@
 /* English display strings. Never translate save keys, identifiers or simulation data. */
 export const EN = Object.freeze({
+  "Une inspection réduit de 30 % la corruption existante. Une charge revient toutes les 30 minutes et six peuvent être mises en réserve.": "An inspection reduces existing corruption by 30%. One charge returns every 30 minutes, and six can be stored.",
   "Aucune corruption.": "No corruption.",
   "Les activités ordinaires ne créent aucune corruption. Les investissements sensibles rapportent davantage de communisme que de corruption, mais leur risque peut faire baisser la confiance. Certains besoins en attente et les crises annoncées peuvent aussi augmenter la corruption.": "Ordinary activities create no corruption. Sensitive investments generate more communism than corruption, but their risk may reduce confidence. Some pending needs and announced crises can also increase corruption.",
   "+6 communisme · +5 corruption à l’achat ; +0,24 communisme/min · +0,15 corruption/min": "+6 communism · +5 corruption on purchase; +0.24 communism/min · +0.15 corruption/min",
@@ -47,8 +48,8 @@ export const EN = Object.freeze({
   "LA MUSIQUE DES CAMARADES": "MUSIC OF THE COMRADES",
   "Écouter L’Internationale": "Listen to The Internationale",
   "+2 points communisme": "+2 communism points",
-  "Version chantée en français · CC0 ·": "French vocal version · CC0 ·",
-  "Source et licence Wikimedia Commons": "Wikimedia Commons source and licence",
+  "Version chantée en français ·": "French vocal version ·",
+  "Source et informations de licence Wikimedia Commons": "Wikimedia Commons source and licensing information",
   "Activités": "Businesses",
   "Caisse": "Public funds",
   "Monde": "World",
@@ -389,7 +390,7 @@ export const EN = Object.freeze({
   "Écouter": "Listen to",
   "Lecture impossible : vérifie les réglages audio de ton appareil.": "Playback failed: check your device's audio settings.",
   "L’Internationale — chant français": "The Internationale — French vocal version",
-  "Version française · Wikimedia Commons (CC0)": "French version · Wikimedia Commons (CC0)",
+  "Version française · Wikimedia Commons": "French version · Wikimedia Commons",
   "Choisis un départ": "Choose a starting country",
   "195 / 195 pays": "195 / 195 countries",
   "Choisis ton pays de départ": "Choose your starting country",

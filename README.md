@@ -99,7 +99,7 @@ Consulter [le guide Android](docs/ANDROID.md) pour les prérequis, la compilatio
 ## Licence, attribution et limites
 
 - Le projet s'appuie sur le moteur original de **Artem Solopiy (2016)** sous licence **MIT** ; voir [LICENSE.md](LICENSE.md).
-- **L'Internationale** : voir les informations d'attribution et d'intégration musicale dans [docs/ANDROID.md](docs/ANDROID.md), ainsi que la [source Wikimedia Commons](https://commons.wikimedia.org/wiki/File:L%27internationale.ogg).
+- **L'Internationale** : voir les informations d'attribution et d'intégration musicale dans [docs/ANDROID.md](docs/ANDROID.md), ainsi que la [source Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Internationale_(French_Version).flac).
 - Cette adaptation ne revendique aucune affiliation avec Hippo Games.
 - Le nom final, les graphismes et les droits des médias devront être vérifiés avant une éventuelle distribution commerciale.
 
@@ -108,3 +108,8 @@ Les indicateurs politiques, les coûts et les mécanismes de coopération appart
 ## Langues / Languages
 
 Interface intégrale disponible en français et en anglais. Le site conserve la langue choisie et permet de partager la version anglaise avec `?lang=en` (française avec `?lang=fr`). Sur Android, le français et l’anglais sont sélectionnés automatiquement d’après la langue du téléphone au premier lancement ; pour toute autre langue, un écran propose les deux choix. Le menu Options permet de modifier ce choix à tout moment. La partie sauvegardée est indépendante de la langue.
+
+
+## F-Droid candidate
+
+The 0.1.31 source candidate is prepared separately from the published Android version. See [F-Droid preparation](docs/FDROID.md) for the build, review status, recording provenance, and submission checklist.

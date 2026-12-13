@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Communist World Simulator</string>
+    <string name="title_activity_main">Communist World Simulator</string>
+    <string name="package_name">org.lepotager.communistworld</string>
+    <string name="custom_url_scheme">org.lepotager.communistworld</string>
+</resources>

@@ -1,0 +1,1 @@
+Amélioration des interfaces française et anglaise, notamment des activités récentes et des inspections. Mécaniques, sauvegardes et hymne français inchangés. Préparation de la compilation depuis les sources pour F-Droid.

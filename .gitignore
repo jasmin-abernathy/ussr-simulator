@@ -14,3 +14,11 @@
 /Sources/*/obj/*
 EntityFx.EconomicsArcade.TestApplication.v12.suo
 *.userprefs
+
+
+# F-Droid source build
+web-android/
+node_modules/
+*.jks
+*.p12
+*.keystore

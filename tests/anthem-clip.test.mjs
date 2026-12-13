@@ -15,7 +15,7 @@ test('public player plays the 2:15 edited French recording and pays only upon co
  const runtimeClip=readFileSync(new URL('../web/runtime-anthem-v15/anthem-clip.js',import.meta.url),'utf8');
  assert.match(html,/assets\/internationale-francaise-extrait-135s\.mp3/);
  assert.doesNotMatch(html,/src="https:\/\/upload\.wikimedia\.org/);
- assert.match(html,/Version chantée en français · CC0/);
+ assert.match(html,/Version chantée en français ·/);
  assert.equal(runtimeClip.includes('ANTHEM_END_SECONDS = 135'),true);
  assert.match(app,/if \(rewardedThisListen \|\| !anthemClipFinished\(anthemAudio.currentTime\)\) return/);
  assert.match(app,/Camaraderie renforcée/);

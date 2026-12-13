@@ -1,0 +1,36 @@
+Categories:
+  - Games
+License: MIT
+AuthorName: Le Potager du Web
+WebSite: https://www.advarp.org/jeux/communist-world-simulator/
+SourceCode: https://github.com/jasmin-abernathy/ussr-simulator
+IssueTracker: https://github.com/jasmin-abernathy/ussr-simulator/issues
+Donate: https://revolut.me/jasumino
+
+RepoType: git
+Repo: https://github.com/jasmin-abernathy/ussr-simulator.git
+
+# Draft: replace the branch with the reviewed immutable commit before submission.
+# Node 22+ and JDK 21 must be provisioned on the F-Droid build server.
+Builds:
+  - versionName: 0.1.31
+    versionCode: 31
+    disable: Pending independent build and verification of audio recording rights
+    commit: fdroid/cws-0.1.31
+    subdir: android/app
+    gradle:
+      - yes
+    sudo:
+      - apt-get update
+      - apt-get install -y nodejs npm curl ffmpeg librsvg2-bin
+    prebuild:
+      - cd ../..
+      - node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+      - npm ci --ignore-scripts --no-audit --no-fund
+      - node scripts/prepare-fdroid-android.mjs
+      - npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.1.31
+CurrentVersionCode: 31

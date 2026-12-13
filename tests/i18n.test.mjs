@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolveLanguage, translate, COUNTRY_EN } from '../web/runtime-anthem-v15/i18n.js';
+import { createState, getStats, getGoals, PUBLIC_NEED_TYPES } from '../web/runtime-anthem-v15/engine.js';
+import { ANTHEM_END_SECONDS } from '../web/runtime-anthem-v15/anthem-clip.js';
 import { ACTIVITIES } from '../web/runtime-anthem-v15/game-data.js';
 import { COUNTRIES, POLITICAL_DIFFICULTY, MILESTONES } from '../web/runtime-anthem-v15/world.js';
 
@@ -11,7 +13,9 @@ test('native language follows the phone unless explicitly selected',()=>{
   assert.equal(resolveLanguage({native:true,device:'de-DE'}),null);
   assert.equal(resolveLanguage({native:true,device:'es-ES',saved:'en'}),'en');
   assert.equal(resolveLanguage({native:true,device:'fr-FR',saved:'fr',requested:'en'}),'en');
-  assert.equal(resolveLanguage({native:false,device:'en-US'}),'fr');
+  assert.equal(resolveLanguage({native:false,device:'en-US'}),'en');
+  assert.equal(resolveLanguage({native:false,device:'de-DE'}),'fr');
+  assert.equal(resolveLanguage({native:false,device:'en-GB',saved:'fr'}),'fr');
   assert.equal(resolveLanguage({native:false,requested:'en'}),'en');
 });
 test('translations cover historic activities, country names, context and milestones without changing data',()=>{
@@ -42,4 +46,17 @@ test('web and native use the same language controls and suppress download contro
   const workflow=await readFile(new URL('../.github/workflows/android-debug.yml',import.meta.url),'utf8');
   assert.match(workflow,/Mark the native interface before packaging/);
   assert.match(workflow,/web\/assets\/icon\.svg/);
+});
+
+test('current public programmes, crisis UI and mixed political gains translate without changing gameplay',()=>{
+  const state=createState(1700000000000);
+  for(const offer of Object.values(getStats(state).publicProjects)){
+    for(const field of ['name','description'])if(offer[field] && offer[field]!=='')assert.notEqual(translate(offer[field]),offer[field],offer[field]);
+  }
+  for(const goal of getGoals(state))for(const field of ['title','description'])if(goal[field])assert.notEqual(translate(goal[field]),goal[field],goal[field]);
+  for(const need of PUBLIC_NEED_TYPES)for(const field of ['name','description'])if(need[field])assert.notEqual(translate(need[field]),need[field],need[field]);
+  assert.equal(translate('+2 communisme à l’achat · +0.25 communisme/min par établissement'),'+2 communism on purchase · +0.25 communism/min per establishment');
+  assert.equal(translate('⚠ Corruption : +1 à l’achat, puis +0.18/min par établissement.'),'⚠ Corruption: +1 on purchase, then +0.18/min per establishment.');
+  assert.equal(translate('Version chantée en français ·'),'French vocal version ·');
+  assert.equal(ANTHEM_END_SECONDS,135);
 });

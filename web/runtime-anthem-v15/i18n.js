@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-12-mixed-politics-1';
+import { EN } from './translations-en.js?v=2026-12-13-fdroid-en-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -620,9 +620,10 @@ export const localeOf = value => String(value || '').toLowerCase().split(/[-_]/)
 export function resolveLanguage({requested, saved, native = false, device} = {}) {
   if (supported(requested)) return requested;
   if (supported(saved)) return saved;
-  if (!native) return 'fr';
   const base = localeOf(device);
-  return supported(base) ? base : null;
+  // Follow supported browser/device languages; offer a choice only on
+  // native first launch if the device language is unsupported.
+  return supported(base) ? base : native ? null : 'fr';
 }
 const normalize = value => value.trim().replace(/\s+/g,' ');
 const escaped = value => value.replace(/[.*+?^$()|[\]\\]/g,'\\$&');
