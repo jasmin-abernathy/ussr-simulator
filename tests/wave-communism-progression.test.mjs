@@ -10,16 +10,18 @@ for(const [name,api] of [['live',live],['legacy',legacy]]){
   for(const origin of api.START_COUNTRIES){
    const w=api.createWorld(),s=rich();api.chooseCountry(w,origin.id);
    let previousPeak=0;
+   let previousCostPeak=0;
    for(const wave of api.getCampaignWaves(w)){
     const others=wave.filter(c=>c.id!==origin.id);
     const offers=others.map(c=>api.getCooperation(w,s,c.id));
     for(const offer of offers){
      const base=api.getPoliticalDifficulty(offer).threshold;
      assert.equal(offer.threshold,previousPeak+base,offer.name);
-     if(offer.id!==api.USA_COUNTRY_ID)assert.equal(offer.cost,Math.round((1500+base*6.5)/50)*50,offer.name);
+     if(offer.id!==api.USA_COUNTRY_ID)assert.equal(offer.cost,(name==='live'?previousCostPeak:0)+Math.round((1500+base*6.5)/50)*50,offer.name);
      assert.ok(offer.threshold>previousPeak,offer.name);
     }
     previousPeak=Math.max(...offers.map(o=>o.threshold));
+    previousCostPeak=Math.max(...offers.map(o=>o.cost));
    }
    assert.equal(api.getCooperation(w,s,api.USA_COUNTRY_ID).threshold,previousPeak);
   }

@@ -1,13 +1,13 @@
-const APP_VERSION='2026-12-12-mixed-politics-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-12-mixed-politics-1';
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-mixed-politics-1';
+const APP_VERSION='2026-12-27-world-balance-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-27-world-balance-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityPoliticalOffer, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-12-mixed-politics-1';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement } from './world.js?v=2026-12-12-mixed-politics-1';
+} from './engine.js?v=2026-12-27-world-balance-1';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-27-world-balance-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -43,6 +43,7 @@ let activityPage=0;
 let lastActivityPageSize=activityPageSize();
 const specialCards=[];
 let worldFilter='all';
+let worldOwnershipFilter='all';
 let worldDisplayLimit=30;
 let lastWorldDisplayStage=0;
 let selectedBilateralCountry='';
@@ -187,9 +188,76 @@ function politicalRiskText(offer){
   ? `⚠ Corruption : +${formatCorruptionRate(offer.corruptionOnPurchase)} à l’achat, puis +${formatCorruptionRate(offer.corruptionPerMinute)}/min par établissement.`
   : 'Aucune corruption.';
 }
-function investmentPoliticalText(offer){
- return t(politicalBenefitText(offer))+' · '+t(politicalRiskText(offer));
+function renderInvestmentPolitics(id,offer){
+ setText($(id+'-politics-benefit'),offer?politicalBenefitText(offer):'');
+ const risk=$(id+'-risk');
+ if(risk){
+   risk.classList.toggle('activity-corruption',!!(offer?.corruptionOnPurchase||offer?.corruptionPerMinute));
+   risk.classList.toggle('activity-communism',!(offer?.corruptionOnPurchase||offer?.corruptionPerMinute));
+   setText(risk,offer?politicalRiskText(offer):'Aucun pays disponible');
+ }
 }
+function addSpecialConversion(actions,id){
+ const box=document.createElement('div');
+ box.className='activity-conversion';
+ box.hidden=true;
+ const source=id==='import'?'us-imports':id;
+ let agreementSelect=null;
+ if(id==='bilateral'){
+   const label=document.createElement('label');
+   label.className='conversion-label';
+   label.textContent=t('Accord à transformer');
+   agreementSelect=document.createElement('select');
+   agreementSelect.className='conversion-select';
+   label.append(agreementSelect);box.append(label);
+ }
+ const label=document.createElement('label');
+ label.className='conversion-label';
+ label.textContent=t('Transformer en');
+ const select=document.createElement('select');
+ select.className='conversion-select';
+ label.append(select);
+ const button=document.createElement('button');
+ button.type='button';button.className='investment-convert-button';
+ box.append(label,button);actions.append(box);
+ const update=()=>{
+   if(agreementSelect){
+     const key=world.bilateral.join(',');
+     if(agreementSelect.dataset.signature!==key){
+       const previous=agreementSelect.value;
+       agreementSelect.replaceChildren(...world.bilateral.map(country=>{
+         const option=document.createElement('option');option.value=country;
+         option.textContent=t(COUNTRIES.find(c=>c.id===country)?.name||country);
+         return option;
+       }));
+       if(world.bilateral.includes(previous))agreementSelect.value=previous;
+       agreementSelect.dataset.signature=key;
+     }
+   }
+   const count=id==='bilateral'?world.bilateral.length:
+     state[{bureaucracy:'bureaucracyOffices',propaganda:'propagandaAgencies',mobilization:'mobilizationHouses',institute:'ideologyInstitutes'}[id]]||0;
+   box.hidden=count===0;
+   if(!count)return;
+   refreshConversionTargets(select,source);
+   const sourceId=id==='bilateral'?'bilateral:'+agreementSelect.value:source;
+   const quote=quoteActivityConversion(state,sourceId,select.value);
+   button.disabled=!canWrite||!quote.ok||!quote.available;
+   setText(button,quote.ok?`Transformer 1 · frais ${money(quote.cost)}`:'Transformation indisponible');
+ };
+ select.addEventListener('change',update);
+ agreementSelect?.addEventListener('change',update);
+ button.addEventListener('click',()=>{
+   if(!canWrite)return;
+   advance(state);
+   const result=id==='bilateral'?convertBilateralAgreement(world,state,agreementSelect.value,select.value,convertActivity):
+     convertActivity(state,source,select.value);
+   if(result.ok){changed();notify(`Transformer 1 · frais ${money(result.cost)}`);}
+   else render();
+ });
+ specialConversionUpdates.push(update);
+}
+const specialConversionUpdates=[];
+
 function investmentMetric(label,id,extraClass='') {
   const box=document.createElement('span');
   box.className='activity-metric '+extraClass;
@@ -248,7 +316,9 @@ function unifyInvestmentCard(card,id) {
       cell.querySelector('strong').textContent='0 %';
     return cell;
   });
-  stats.replaceChildren(...cells,risk);
+  const benefit=document.createElement('span');
+  benefit.id=id+'-politics-benefit';benefit.className='activity-communism';
+  stats.replaceChildren(...cells,benefit,risk);
   // Match the historic cards: stock count immediately before the buy button,
   // with the country selector (where relevant) positioned with its action.
   let actions=card.querySelector('.investment-actions');
@@ -264,6 +334,7 @@ function unifyInvestmentCard(card,id) {
   const partner=details.querySelector('.bilateral-select-label');
   if(partner)actions.insertBefore(partner,buy);
   buy.classList.add('buy-button','special-buy-button');
+  if(id!=='import')addSpecialConversion(actions,id);
 }
 function createActivityCards() {
   const list = $('activity-list');
@@ -327,6 +398,13 @@ function createActivityCards() {
     // Legacy agencies retain their saved benefits, but new ones are merged
     // into the poster workshop rather than sold as a second purchase.
     section.remove();
+    const legacy=document.createElement('article');
+    legacy.className='activity-card special-activity-card investment-propaganda';
+    legacy.dataset.investmentId='propaganda';
+    legacy.innerHTML='<div class="investment-symbol" aria-hidden="true">📣</div><div class="investment-details"><h4>Anciennes agences de propagande</h4><div class="investment-stats"><span id="propaganda-owned"></span><span id="propaganda-risk"></span></div></div><button id="propaganda-buy" type="button" hidden disabled></button>';
+    localizeTree(legacy);
+    list.append(legacy);unifyInvestmentCard(legacy,'propaganda');
+    specialCards.push({id:'propaganda',card:legacy});
   }
 }
 
@@ -347,7 +425,7 @@ function renderActivities() {
     id==='bureaucracy'?state.bureaucracyOffices||0:
     id==='bilateral'?world.bilateral.length:
     id==='mobilization'?state.mobilizationHouses||0:
-    id==='institute'?state.ideologyInstitutes||0:0;
+    id==='institute'?state.ideologyInstitutes||0:id==='propaganda'?state.propagandaAgencies||0:0;
   const specialUnlocked=id=>id==='import'||id==='institute'?state.communism>=150:
     id==='bureaucracy'?state.communism>=25:
     id==='mobilization'?state.communism>=40:
@@ -359,7 +437,7 @@ function renderActivities() {
         (filter==='all'||filter==='available'&&item.unlocked||filter==='owned'&&item.owned>0);
     }
     const id=card.dataset.investmentId;
-    if(!id)return false;
+    if(!id||id==='propaganda'&&!specialOwned(id))return false;
     return (!search||normalize(card.textContent).includes(search))&&
       (filter==='all'||filter==='available'&&specialUnlocked(id)||filter==='owned'&&specialOwned(id)>0);
   });
@@ -415,8 +493,7 @@ function renderActivities() {
       if(item.id==='posters'&&(state.propagandaAgencies||0)>0){
         const legacy=document.createElement('span');
         legacy.className='activity-legacy-note';
-        const offer=getPropagandaOffer(state);
-        legacy.textContent=t(`Anciennes agences de propagande : ×${integer.format(state.propagandaAgencies)} · +${formatCorruptionRate(offer.communismPerMinute*state.propagandaAgencies)} communisme/min · +${formatCorruptionRate(offer.corruptionPerMinute*state.propagandaAgencies)} corruption/min au total`);
+        legacy.textContent=t('Anciennes agences de propagande');
         refs.effects.append(legacy);
       }
       if(!rate){
@@ -653,7 +730,7 @@ function render() {
   lastDisplayedNeeds=pendingNeeds.length;
   if(economicNotices.length)notify(economicNotices.join(' '));
   const anthemReward=getAnthemReward(state);
-  $('anthem-button')?.classList.toggle('has-scaled-reward',anthemReward>2);
+  $('anthem-button')?.classList.toggle('has-scaled-reward',anthemReward>10);
   setText($('anthem-status'),`+${format(anthemReward)} points communisme`);
   $('anthem-button')?.setAttribute('aria-label',
     t(`Écouter L’Internationale · +${format(anthemReward)} points de communisme à la fin`));
@@ -667,7 +744,7 @@ function render() {
   setText($('home-commerce'),format(stats.business.businessIncomePerSecond));
   setText($('home-corruption'),`${format(stats.corruption)} points`);
   renderCorruptionSources(stats.corruptionBreakdown);
-  const worldTrust=stats.communism+stats.corruption>0?stats.communism/(stats.communism+stats.corruption):1;
+  const worldTrust=getConfidence(state);
   setText($('home-confidence'),`${format(worldTrust*100)} % de confiance`);
   setText($('corruption-value'),format(stats.corruption));
   const offer=getUSImportOffer(world,state);
@@ -678,7 +755,7 @@ function render() {
   setText($('import-net'),money(importRate.treasuryPerSecond));
   $('import-risk')?.classList.toggle('activity-communism',!offer.capitalist);
   $('import-risk')?.classList.toggle('activity-corruption',offer.capitalist);
-  setText($('import-risk'),investmentPoliticalText(offer));
+  renderInvestmentPolitics('import',offer);
   if($('import-buy')){
     $('import-buy').disabled=!canWrite||!offer.available;
     setInvestmentPurchase($('import-buy'),state.communism<150?'Verrouillé':'Acheter',offer.cost);
@@ -686,6 +763,7 @@ function render() {
   const importTarget=$('import-conversion-target');
   const importButton=$('import-convert');
   if(importTarget&&importButton){
+    importTarget.closest('label').hidden=offer.count===0;importButton.hidden=offer.count===0;
     refreshConversionTargets(importTarget,'us-imports');
     const conversion=quoteActivityConversion(state,'us-imports',importTarget.value);
     importButton.disabled=!canWrite||!conversion.ok||!conversion.available;
@@ -694,7 +772,7 @@ function render() {
       'Aucune importation à transformer');
   }
   const bureau=getBureaucracyOffer(state);
-  setText($('bureaucracy-risk'),investmentPoliticalText(bureau));
+  renderInvestmentPolitics('bureaucracy',bureau);
   setText($('bureaucracy-agents'),integer.format(bureau.count*5));
   setText($('bureaucracy-gain'),'+2 %');
   setText($('bureaucracy-owned'),`×${integer.format(bureau.count)}`);
@@ -703,19 +781,16 @@ function render() {
     setInvestmentPurchase($('bureaucracy-buy'),state.communism<25?'Verrouillé':'Renforcer',bureau.cost);
   }
   const propaganda=getPropagandaOffer(state);
-  setText($('propaganda-risk'),investmentPoliticalText(propaganda));
+  renderInvestmentPolitics('propaganda',propaganda);
   setText($('propaganda-owned'),`${propaganda.count} agence${propaganda.count>1?'s':''}`);
-  if($('propaganda-buy')){
-    $('propaganda-buy').disabled=!canWrite||!propaganda.available;
-    setText($('propaganda-buy'),state.communism<40?'Déblocage à 40 communisme':`Acheter · ${money(propaganda.cost)}`);
-  }
+
   for(const id of ['mobilization','institute']){
     const offer=getIdeologyInstitutionOffer(state,id);
     if(!offer)continue;
     setText($(id+'-owned'),`×${integer.format(offer.count)}`);
     setText($(id+'-benefit'),`+${format(offer.communismPerMinute)}`);
     setText($(id+'-capacity'),`${integer.format(offer.count)} / ${integer.format(offer.max)}`);
-    setText($(id+'-risk'),investmentPoliticalText(offer));
+    renderInvestmentPolitics(id,offer);
     const button=$(id+'-buy');
     if(button){
       button.disabled=!canWrite||!offer.available;
@@ -731,7 +806,8 @@ function render() {
   refreshBilateralSelector();
   const bilateralId=$('bilateral-country')?.value;
   const agreement=bilateralId?getBilateralOffer(world,state,bilateralId):null;
-  setText($('bilateral-risk'),agreement?investmentPoliticalText(agreement):'Aucun pays disponible');
+  renderInvestmentPolitics('bilateral',agreement);
+  for(const update of specialConversionUpdates)update();
   if($('bilateral-buy')){
     $('bilateral-buy').disabled=!canWrite||!agreement?.available;
     setInvestmentPurchase($('bilateral-buy'),!agreement?'Aucun pays disponible':agreement.signed?'Accord déjà conclu':
@@ -1160,7 +1236,7 @@ function refreshBilateralSelector(){
   const select=$('bilateral-country');
   if(!select)return;
   const choices=getVisibleCountries(world).filter(c=>c.id!==world.origin&&!world.partners.includes(c.id));
-  const signature=JSON.stringify([world.origin,world.partners,getWorldStage(world)]);
+  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,getWorldStage(world)]);
   if(select.dataset.signature!==signature){
     select.dataset.signature=signature;
     const frag=document.createDocumentFragment();
@@ -1430,6 +1506,7 @@ document.getElementById('country-confirm')?.addEventListener('click',()=>{
   state.worldEconomyEnabled=true;
   changed();notify(`Bienvenue en ${result.country.name} ! Fais grandir la coopération.`);
 });
+document.getElementById('world-ownership-filter')?.addEventListener('change',e=>{worldOwnershipFilter=e.currentTarget.value;worldDisplayLimit=30;renderWorld();});
 document.getElementById('world-filter')?.addEventListener('change',e=>{worldFilter=e.currentTarget.value;worldDisplayLimit=30;renderWorld();});
 document.getElementById('world-more')?.addEventListener('click',()=>{worldDisplayLimit+=30;renderWorld();});
 
@@ -1515,7 +1592,7 @@ function renderWorld(){
            `Depuis ${stats.origin.name}, les voisins passent d’abord, puis les pays du même continent. ${stats.waveRemaining} à intégrer pour débloquer la vague suivante.`];
   setText($('world-stage-title'),waveMessages[0]);
   setText($('world-stage-description'),waveMessages[1]);
-  const trust=state.communism+state.corruption>0?state.communism/(state.communism+state.corruption):1;
+  const trust=getConfidence(state);
   setText($('world-confidence'),`Confiance : ${format(trust*100)} % · minimum 85 % pour coopérer`);
   $('world-confidence')?.classList.toggle('is-low-confidence',trust<.85);
   const reached=MILESTONES.filter(m=>m.threshold<=state.communism);
@@ -1528,9 +1605,10 @@ function renderWorld(){
   // visible countries by actual cooperation cost (cheapest first).
   // Geographic wave availability and regional filtering stay unchanged.
   const visibleCountries=getVisibleCountries(world);
-  const originCountry=visibleCountries.find(c=>c.id===world.origin);
+  const originCountry=worldOwnershipFilter!=='unowned'?visibleCountries.find(c=>c.id===world.origin):null;
   const otherCountries=rankCountriesByCooperationCost(world,state,
-    visibleCountries.filter(c=>c.id!==world.origin&&(worldFilter==='all'||c.region===worldFilter)));
+    visibleCountries.filter(c=>c.id!==world.origin&&(worldFilter==='all'||c.region===worldFilter)&&
+      (worldOwnershipFilter==='all'||(worldOwnershipFilter==='owned')===world.partners.includes(c.id))));
   const countries=originCountry?[originCountry,...otherCountries]:otherCountries;
   const showLimited=stats.stage>=2;
   const items=(showLimited?countries.slice(0,worldDisplayLimit):countries).map(c=>getCooperation(world,state,c.id));
@@ -1540,7 +1618,7 @@ function renderWorld(){
     more.hidden=!showLimited||remaining===0;
     more.textContent=t(`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`);
   }
-  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,'origin-first-cost-v2',stats.stage,worldDisplayLimit,canWrite]);
+  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
   if(target.dataset.signature===signature)return;
   target.dataset.signature=signature;
   const frag=document.createDocumentFragment();
@@ -1578,5 +1656,6 @@ function renderWorld(){
     card.append(heading,status,confidence,context,funding,bonus,button);frag.append(card);
   }
   target.replaceChildren(frag);
+  if(!items.length){const empty=document.createElement('p');empty.className='empty-state';empty.textContent=t('Aucun pays dans cette sélection.');target.append(empty);}
 }
 if(!world.origin)requestAnimationFrame(showCountryDialog);

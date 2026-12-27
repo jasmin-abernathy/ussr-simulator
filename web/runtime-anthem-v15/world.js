@@ -1,4 +1,4 @@
-import {getCommunismPerMinute,applyCommunismReward,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-12-mixed-politics-1';
+import {getCommunismPerMinute,applyCommunismReward,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-27-world-balance-1';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
 // Independent cooperative-world expansion, not part of the 2016 historical engine.
@@ -170,32 +170,68 @@ export function getVisibleCountries(world){
  return ordered.filter(c=>isCountryVisible(world,c.id));
 }
 export const MILESTONES=Object.freeze([[5,"Premier collectif créé : chaque geste compte !"],[25,"La solidarité s'organise : garde le cap !"],[100,"Ton économie coopérative trouve son élan !"],[250,"Les premières initiatives commencent à transformer le quotidien !"],[500,"De nouveaux possibles s'ouvrent à toi !"],[1000,"La coopération traverse les frontières !"],[2500,"Les solidarités se renforcent sur plusieurs continents !"],[5000,"Ton projet commun prend une dimension internationale !"],[10000,"Une fédération de coopérations se dessine. Bravo !"],[25000,"Les solidarités se multiplient : un autre monde se construit !"],[50000,"De pays en pays, les initiatives convergent !"]].map(([threshold,message])=>({threshold,message})));
-/** Complete listening grants 3 minutes worth of passive communism, minimum 2 points. */
+/** Complete listening grants 3 minutes worth of passive communism, minimum 10 points. */
 export const ANTHEM_REWARD_MULTIPLIER=3;
-export const ANTHEM_MIN_REWARD=2;
-export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[]});
+export const ANTHEM_MIN_REWARD=10;
+export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[],cooperationPrices:{}});
 export function hydrateWorld(raw){
   const w=createWorld();
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.version!==1)return w;
   if(typeof raw.origin==='string'&&START_COUNTRIES.some(c=>c.id===raw.origin))w.origin=raw.origin;
   if(w.origin&&Array.isArray(raw.partners))w.partners=[...new Set(raw.partners.filter(x=>typeof x==='string'&&byId.has(x)&&x!==w.origin))];
+  if(raw.cooperationPrices&&typeof raw.cooperationPrices==='object'){
+    for(const id of w.partners){
+      const price=raw.cooperationPrices[id];
+      if(Number.isSafeInteger(price)&&price>0)w.cooperationPrices[id]=price;
+    }
+  }
   if(Number.isSafeInteger(raw.usImports)&&raw.usImports>=0&&raw.usImports<=10000)w.usImports=raw.usImports;
   if(Array.isArray(raw.bilateral))w.bilateral=[...new Set(raw.bilateral.filter(id=>typeof id==='string'&&byId.has(id)&&id!==w.origin&&!w.partners.includes(id)))];
   if(Array.isArray(raw.celebrated))w.celebrated=[...new Set(raw.celebrated.filter(x=>Number.isInteger(x)&&MILESTONES.some(m=>m.threshold===x)))];
   return w;
 }
 export function chooseCountry(w,id){if(w.origin||!START_COUNTRIES.some(c=>c.id===id))return {ok:false};w.origin=id;return {ok:true,country:byId.get(id)};}
+/** Confidence combines relative support with an absolute corruption ceiling.
+ * Even unlimited communism cannot outweigh a large accumulated corruption stock. */
+export function getConfidence(state){
+  const corruption=Math.max(0,Number(state.corruption)||0);
+  const communism=Math.max(0,Number(state.communism)||0);
+  const relative=corruption===0?1:communism/(communism+corruption);
+  return Math.min(relative,1000/(1000+corruption));
+}
+const baseCooperationCost=c=>c.id===USA_COUNTRY_ID?USA_COOPERATION_COST:
+  Math.round((1500+getPoliticalDifficulty(c).threshold*6.5)/50)*50;
+const solidarityDiscount=state=>Math.min(.40,(state.internationalAidLevel||0)*.05)+Math.min(.03,Math.max(0,(state.internationalAidLevel||0)-8)*.01);
+/** The last actual payment in each completed wave becomes the next wave's
+ * fixed surcharge. Older saves have purchase order but not historical prices:
+ * reconstruct the surcharge from undiscounted base costs, without charging again.
+ * For a future, incomplete wave, use its highest projected price as a preview. */
+function waveCostOffset(w,id){
+ const campaign=getCampaign(w.origin),targetWave=campaign?.byWave.get(id);
+ if(!targetWave||targetWave===1)return 0;
+ let offset=0;
+ for(const wave of campaign.waves.slice(0,targetWave-1)){
+  const ids=new Set(wave.filter(c=>c.id!==w.origin).map(c=>c.id));
+  const purchases=w.partners.filter(partner=>ids.has(partner));
+  if(purchases.length===ids.size){
+   const last=purchases.at(-1);
+   offset=w.cooperationPrices?.[last]??offset+baseCooperationCost(byId.get(last));
+  }else{
+   offset+=Math.max(...wave.filter(c=>c.id!==w.origin).map(c=>baseCooperationCost(c)));
+  }
+ }
+ return offset;
+}
 export function getCooperation(w,state,id){
   const c=byId.get(id);if(!c)return null;
   const index=Number(id);
   const political=getPoliticalDifficulty(c);
   const threshold=getCampaign(w.origin)?.byThreshold.get(id)??political.threshold;
-  // Only the communism requirement scales with waves; cash pricing and solidarity stay unchanged.
-  const baseCost=id===USA_COUNTRY_ID?USA_COOPERATION_COST:Math.round((1500+political.threshold*6.5)/50)*50;
-  const cost=Math.ceil(baseCost*(1-Math.min(.40,(state.internationalAidLevel||0)*.05)-Math.min(.03,Math.max(0,(state.internationalAidLevel||0)-8)*.01)));
+  const baseCost=baseCooperationCost(c);
+  const cost=w.cooperationPrices?.[id]??waveCostOffset(w,id)+Math.ceil(baseCost*(1-solidarityDiscount(state)));
   const joined=w.partners.includes(id),home=w.origin===id;
   const unlocked=home||joined||isCountryVisible(w,id);
-  const confidence=state.communism<=0?(state.corruption>0?0:1):state.communism/(state.communism+Math.max(0,state.corruption||0));
+  const confidence=getConfidence(state);
   const confidenceRequired=.85;
   const confidenceOk=confidence>=confidenceRequired;
   return {...c,threshold,cost,politicalContext:political.reason,stage:getCountryWave(w,id),unlocked,joined,home,confidence,confidenceRequired,confidenceOk,productionBonus:10+index*3,taxesBonus:5+index*2,communismBonus:5+Math.floor(index/3),available:Boolean(w.origin)&&unlocked&&!home&&!joined&&state.communism>=threshold&&confidenceOk&&state.cash>=cost};
@@ -208,6 +244,7 @@ export function cooperate(w,state,id){
   if(state.cash<c.cost)return {ok:false,reason:"funds"};
   state.cash-=c.cost;state.counters.production+=c.productionBonus;state.counters.taxes+=c.taxesBonus;state.communism+=c.communismBonus;
   w.partners.push(id);
+  (w.cooperationPrices??={})[id]=c.cost;
   if(w.bilateral.includes(id)){
     w.bilateral=w.bilateral.filter(x=>x!==id);
     state.bilateralAgreements=w.bilateral.length;
@@ -247,7 +284,7 @@ export function celebrate(w,points){const result=[];for(const m of MILESTONES)if
  * Pausing or starting the recording earns nothing. A full new listen earns
  * the same reward again with no cooldown or daily limit.
  */
-/** Reward is determined at audio completion, with a baseline +2 communism.
+/** Reward is determined at audio completion, with a baseline +10 communism.
  * The 3x multiplier takes over only when it exceeds that minimum.
  * Preserve fractional points above the threshold.
  */
@@ -333,4 +370,13 @@ export function buyBilateralAgreement(world,state,id){
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
  const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
  return {ok:true,country:offer,communismGained};
+}
+
+/** Exchange a specific signed agreement, keeping both saves synchronized. */
+export function convertBilateralAgreement(w,state,id,targetId,convert){
+ if(!w.bilateral.includes(id)||state.bilateralAgreements!==w.bilateral.length||typeof convert!=='function')
+  return {ok:false,reason:'not-owned'};
+ const result=convert(state,'bilateral:'+id,targetId);
+ if(result.ok)w.bilateral=w.bilateral.filter(country=>country!==id);
+ return result;
 }

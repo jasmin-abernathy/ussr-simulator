@@ -17,7 +17,7 @@ La progression est conservée localement dans le navigateur. Les options d'expor
 - Production manuelle et revenus automatiques, avec gestion de la trésorerie, des taxes, du communisme et de la corruption.
 - **22 activités historiques**, complétées par des investissements particuliers : importations américaines, accords bilatéraux, agents publics corrompus, maisons de mobilisation et instituts idéologiques.
 - Politiques fiscales et projets publics, besoins collectifs, plans quinquennaux, institutions de contrôle et mécanismes de réduction de la corruption.
-- Transformation de certains commerces en d'autres activités, avec calcul des éventuels frais plutôt qu'une revente intégrale.
+- Transformation de tous les commerces et investissements acquis en d'autres activités, avec calcul des éventuels frais plutôt qu'une revente intégrale.
 - Achat de plusieurs unités, filtres, recherche et pagination du catalogue.
 
 **Présentation uniforme des cartes :** chaque activité et chaque investissement affiche, dans cet ordre et au même emplacement :
@@ -35,7 +35,7 @@ Ces trois indicateurs sont affichés **même en l'absence de chiffre d'affaires 
 - Choix initial parmi les pays de départ proposés (les États-Unis sont réservés au défi final).
 - Progression d'abord vers les voisins terrestres du pays d'origine, puis vers le reste du continent et les autres continents, en fonction de la distance.
 - Dans l'onglet **Monde**, **le pays de départ reste toujours en tête** ; les autres pays visibles sont classés par **coût de coopération croissant**.
-- Déblocage progressif selon la vague, les seuils de communisme, le financement nécessaire et un minimum de **85 % de confiance**. Chaque vague ajoute à ses seuils politiques le seuil maximal de la vague précédente, indépendamment de l’ordre des coopérations ; les prix en roubles restent inchangés.
+- Déblocage progressif selon la vague, les seuils de communisme, le financement nécessaire et un minimum de **85 % de confiance**. Chaque vague ajoute à ses seuils politiques le seuil maximal de la vague précédente, indépendamment de l’ordre des coopérations ; chaque nouveau pays coûte son prix de base (réduit par la solidarité) plus le montant payé pour le dernier pays de la vague précédente. Les sauvegardes anciennes reconstituent ce montant à partir des prix de base. La confiance est plafonnée par le niveau absolu de corruption.
 - Les États-Unis constituent le dernier objectif de coopération.
 
 Des crises diplomatiques peuvent survenir dans l’onglet **Monde** à partir de la première alliance. Le tirage évolue avec le nombre de partenaires et continue après la victoire mondiale. Une crise augmente la corruption brute jusqu’à sa résolution. Pour la résoudre, atteins tous les niveaux d’activités et d’institutions indiqués sur sa fiche. Le jeu sauvegarde la crise active et la date du prochain tirage.
@@ -44,7 +44,7 @@ Les seuils politiques sont des paramètres **fictionnels d'équilibrage du jeu**
 
 ### Musique des camarades
 
-Le lecteur de **L'Internationale** permet la lecture, la pause et la reprise, avec un indicateur circulaire de progression. Le bonus de communisme est affiché dynamiquement sur le lecteur et attribué à la fin de l'extrait prévu. Son montant dépend du rythme de production de communisme : le calcul courant est `max(2, 3 × communisme/min)`.
+Le lecteur de **L'Internationale** permet la lecture, la pause et la reprise, avec un indicateur circulaire de progression. Le bonus de communisme est affiché dynamiquement sur le lecteur et attribué à la fin de l'extrait prévu. Son montant dépend du rythme de production de communisme : le calcul courant est `max(10, 3 × communisme/min)`.
 
 Le lecteur utilise des éléments de texte indépendants de son illustration pour conserver une bonne lisibilité. La version web de test utilise un extrait audio local. La documentation Android explique comment les médias sont intégrés aux constructions mobiles.
 
