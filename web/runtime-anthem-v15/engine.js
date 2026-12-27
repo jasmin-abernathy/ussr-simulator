@@ -1,4 +1,4 @@
-import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-12-mixed-politics-1';
+import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 
 const BY_ID = new Map(ACTIVITIES.map((item, index) => [item.id, { item, index }]));
 const MAX_TIME = 8.64e15;
@@ -643,22 +643,44 @@ export function buyActivity(state, id, quantity = 1) {
  */
 export const CONVERSION_TARGETS=Object.freeze(Object.fromEntries([
  ...ACTIVITIES.map(source=>[source.id,Object.freeze(ACTIVITIES.filter(target=>target.id!==source.id).map(target=>target.id))]),
- ['us-imports',Object.freeze(ACTIVITIES.map(target=>target.id))],
+ ...['us-imports','bureaucracy','propaganda','mobilization','institute','bilateral'].map(id=>[id,Object.freeze(ACTIVITIES.map(target=>target.id))]),
 ]));
 export const CONVERSION_TRADE_IN_RATE=.40;
+const conversionSourceType=id=>id?.startsWith('bilateral:')?'bilateral':id;
+const specialConversionFields={
+ 'us-imports':'importsOwned',bureaucracy:'bureaucracyOffices',propaganda:'propagandaAgencies',
+ mobilization:'mobilizationHouses',institute:'ideologyInstitutes',bilateral:'bilateralAgreements'
+};
+function conversionSourcePrice(sourceId,count,state){
+ const type=conversionSourceType(sourceId);
+ if(type==='us-imports')return Math.round(35000*1.18**(count-1));
+ if(type==='bureaucracy')return Math.round(1200*1.32**(count-1));
+ if(type==='propaganda')return Math.round(2500*1.35**(count-1));
+ if(type==='bilateral'){
+  const id=sourceId.slice('bilateral:'.length);
+  return /^\d+$/.test(id)&&Number(id)<195?4500+Number(id)*350:NaN;
+ }
+ if(IDEOLOGY_INSTITUTIONS[type]){
+  const rule=IDEOLOGY_INSTITUTIONS[type];
+  return Math.ceil(rule.baseCost*rule.growth**(count-1));
+ }
+ const entry=BY_ID.get(type);
+ return priceFor(entry.item,entry.index,count-1,state.owned.radio);
+}
 export function quoteActivityConversion(state,sourceId,targetId){
  if(!state.worldEconomyEnabled)return {ok:false,reason:'unavailable'};
- const options=CONVERSION_TARGETS[sourceId];
- if(!options)return {ok:false,reason:'not-convertible'};
+ const type=conversionSourceType(sourceId);
+ const options=CONVERSION_TARGETS[type];
+ if(!Object.hasOwn(CONVERSION_TARGETS,type))return {ok:false,reason:'not-convertible'};
  if(!options.includes(targetId))return {ok:false,reason:'invalid-target'};
- const count=sourceId==='us-imports'?(state.importsOwned||0):(state.owned?.[sourceId]||0);
+ const field=specialConversionFields[type];
+ const count=field?(state[field]||0):(state.owned?.[sourceId]||0);
  if(!Number.isSafeInteger(count)||count<1)return {ok:false,reason:'not-owned'};
  const target=getActivity(state,targetId);
  if(!target||!target.unlocked)return {ok:false,reason:'locked'};
  if(target.owned>=RULES.maxOwned)return {ok:false,reason:'ownership-limit'};
- const lastPrice=sourceId==='us-imports'
-   ?Math.round(35000*Math.pow(1.18,count-1))
-   :priceFor(BY_ID.get(sourceId).item,BY_ID.get(sourceId).index,count-1,state.owned.radio);
+ const lastPrice=conversionSourcePrice(sourceId,count,state);
+ if(Number.isNaN(lastPrice))return {ok:false,reason:'invalid-source'};
  const tradeInValue=Math.round(lastPrice*CONVERSION_TRADE_IN_RATE*100)/100;
  // Only a positive difference is payable; no cash is ever refunded.
  const cost=Math.max(0,Math.round((target.cost-tradeInValue)*100)/100);
@@ -670,7 +692,8 @@ export function convertActivity(state,sourceId,targetId){
  if(!quote.ok)return quote;
  if(!quote.available)return {ok:false,reason:'funds',cost:quote.cost};
  state.cash=Math.max(0,state.cash-quote.cost);
- if(sourceId==='us-imports')state.importsOwned--;
+ const field=specialConversionFields[conversionSourceType(sourceId)];
+ if(field)state[field]--;
  else state.owned[sourceId]--;
  state.owned[targetId]++;
  // The prior one-time awards remain, with no new free purchase award.

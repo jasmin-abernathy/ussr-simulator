@@ -74,7 +74,7 @@ test('all five added purchases reuse historic business metric components and buy
  const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
  assert.match(app,/function unifyInvestmentCard\(card,id\)/);
  assert.match(app,/stats\.classList\.add\('activity-effects'\)/);
- assert.match(app,/stats\.replaceChildren\(\.\.\.cells,risk\)/);
+ assert.match(app,/stats\.replaceChildren\(\.\.\.cells,benefit,risk\)/);
  assert.match(app,/const financial=\[/);
  assert.match(app,/const cells=\[\.\.\.financial,\.\.\.additional\]\.map/);
  assert.match(app,/field\.endsWith\('-gross-zero'\)/);

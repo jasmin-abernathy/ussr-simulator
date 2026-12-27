@@ -4017,3 +4017,7 @@ button[data-screen].needs-attention::after {
 .corruption-details li strong{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .corruption-details .corruption-event-note{font-size:12px;color:var(--muted)}
 .corruption-details [hidden]{display:none!important}
+
+.world-toolbar{flex-wrap:wrap;justify-content:flex-start}
+.world-toolbar select{max-width:100%;min-width:0}
+.investment-actions [hidden]{display:none!important}
