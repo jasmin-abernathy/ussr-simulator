@@ -28,24 +28,24 @@ test('anthem grants at least 10 communism, then 3x when passive production excee
  assert.equal(getCommunismPerMinute(s),8.36);
  assert.ok(Math.abs(getAnthemReward(s)-25.08)<1e-10);
 });
-test('anthem grants five minutes of passive communism starting exactly at 20/min',()=>{
+test('anthem grants four minutes of passive communism starting exactly at 20/min',()=>{
  const s=state(),w=start();
  s.owned.matches=1999;
  assert.ok(Math.abs(getCommunismPerMinute(s)-19.99)<1e-10);
  assert.ok(Math.abs(getAnthemReward(s)-59.97)<1e-10);
  s.owned.matches=2000;
  assert.equal(getCommunismPerMinute(s),20);
- assert.equal(getAnthemReward(s),100);
+ assert.equal(getAnthemReward(s),80);
  s.owned.matches=2400;
  assert.equal(getCommunismPerMinute(s),24);
  const before=s.communism;
- assert.equal(getAnthemReward(s),120);
- assert.deepEqual(rewardAnthem(w,s),{ok:true,points:120});
- assert.equal(s.communism,before+120);
+ assert.equal(getAnthemReward(s),96);
+ assert.deepEqual(rewardAnthem(w,s),{ok:true,points:96});
+ assert.equal(s.communism,before+96);
 });
 test('anthem multiplier increases by one at every additional 20/min threshold',()=>{
  const s=state(),w=start();
- for(const [count,multiplier] of [[3999,5],[4000,6],[5999,6],[6000,7],[7999,7],[8000,8],[10000,9]]){
+ for(const [count,multiplier] of [[3999,4],[4000,5],[5999,5],[6000,6],[7999,6],[8000,7],[10000,8]]){
   s.owned.matches=count;
   const rate=getCommunismPerMinute(s);
   assert.ok(Math.abs(rate-count/100)<1e-10);
@@ -53,8 +53,8 @@ test('anthem multiplier increases by one at every additional 20/min threshold',(
  }
  s.owned.matches=6000;
  const before=s.communism;
- assert.deepEqual(rewardAnthem(w,s),{ok:true,points:420});
- assert.equal(s.communism,before+420);
+ assert.deepEqual(rewardAnthem(w,s),{ok:true,points:360});
+ assert.equal(s.communism,before+360);
 });
 test('full listening pays exactly the computed fractional reward and remains repeatable',()=>{
  const s=state(),w=start();
