@@ -28,6 +28,21 @@ test('anthem grants at least 10 communism, then 3x when passive production excee
  assert.equal(getCommunismPerMinute(s),8.36);
  assert.ok(Math.abs(getAnthemReward(s)-25.08)<1e-10);
 });
+test('anthem grants five minutes of passive communism starting exactly at 15/min',()=>{
+ const s=state(),w=start();
+ s.owned.matches=1499;
+ assert.equal(getCommunismPerMinute(s),14.99);
+ assert.ok(Math.abs(getAnthemReward(s)-44.97)<1e-10);
+ s.owned.matches=1500;
+ assert.equal(getCommunismPerMinute(s),15);
+ assert.equal(getAnthemReward(s),75);
+ s.owned.matches=2400;
+ assert.equal(getCommunismPerMinute(s),24);
+ const before=s.communism;
+ assert.equal(getAnthemReward(s),120);
+ assert.deepEqual(rewardAnthem(w,s),{ok:true,points:120});
+ assert.equal(s.communism,before+120);
+});
 test('full listening pays exactly the computed fractional reward and remains repeatable',()=>{
  const s=state(),w=start();
  s.owned.matches=20;
