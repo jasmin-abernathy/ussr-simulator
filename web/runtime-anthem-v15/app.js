@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-27-world-balance-1';
+const APP_VERSION='2026-12-28-wave-balance-2';
 import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-27-world-balance-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
@@ -7,7 +7,7 @@ import {
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
 } from './engine.js?v=2026-12-27-world-balance-1';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-27-world-balance-1';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-28-wave-balance-2';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -716,6 +716,7 @@ let lastDisplayedCrises=state.crisesPending;
 let lastDisplayedNeeds=state.publicNeedsPending;
 function render() {
   syncStakhanovPenaltyVisibility();
+  if(canWrite&&ensureWaveCommunismAnchor(world,state)){dirty=true;save();}
   const stats = getStats(state);
   const economicNotices=[];
   if(stats.crisesPending>lastDisplayedCrises)
@@ -1618,7 +1619,7 @@ function renderWorld(){
     more.hidden=!showLimited||remaining===0;
     more.textContent=t(`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`);
   }
-  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
+  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,world.waveCommunismAnchors,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
   if(target.dataset.signature===signature)return;
   target.dataset.signature=signature;
   const frag=document.createDocumentFragment();

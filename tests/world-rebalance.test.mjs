@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createState,quoteActivityConversion,convertActivity,getCorruptionSources,exportState,hydrateState} from '../web/runtime-anthem-v15/engine.js';
-import {createWorld,chooseCountry,getCampaignWaves,getCooperation,cooperate,hydrateWorld,getPoliticalDifficulty,getConfidence,getBilateralOffer,buyBilateralAgreement,convertBilateralAgreement,convertUSImports,buyUSImports,USA_COUNTRY_ID,USA_COOPERATION_COST} from '../web/runtime-anthem-v15/world.js';
+import {createWorld,chooseCountry,getCampaignWaves,getCooperation,cooperate,hydrateWorld,ensureWaveCommunismAnchor,getPoliticalDifficulty,getConfidence,getBilateralOffer,buyBilateralAgreement,convertBilateralAgreement,convertUSImports,buyUSImports,USA_COUNTRY_ID,USA_COOPERATION_COST} from '../web/runtime-anthem-v15/world.js';
 const start=()=>{const s=createState(1700000000000),w=createWorld();s.worldEconomyEnabled=true;s.communism=1e9;s.cash=1e12;chooseCountry(w,'0');return {s,w};};
 const base=c=>c.id===USA_COUNTRY_ID?USA_COOPERATION_COST:Math.round((1500+getPoliticalDifficulty(c).threshold*6.5)/50)*50;
-test('next wave adds the actual last paid price, including after reload and solidarity changes',()=>{
+test('next wave adds the highest actual paid price, including after reload and solidarity changes',()=>{
  const {s,w}=start(),waves=getCampaignWaves(w);
  for(const wave of waves.slice(0,3)){
   const countries=wave.filter(c=>c.id!==w.origin);
@@ -13,15 +13,17 @@ test('next wave adds the actual last paid price, including after reload and soli
   countries.sort((a,b)=>base(b)-base(a));
   for(const country of countries){
    const offer=getCooperation(w,s,country.id);
+   s.communism=Math.max(s.communism,offer.threshold);
    assert.equal(cooperate(w,s,country.id).ok,true);
    assert.equal(w.cooperationPrices[country.id],offer.cost);
   }
-  const last=w.partners.at(-1),paid=w.cooperationPrices[last];
+  const paid=Math.max(...countries.map(c=>w.cooperationPrices[c.id]));
+  assert.ok(paid>w.cooperationPrices[w.partners.at(-1)]);
   const next=waves[waves.indexOf(wave)+1][0];
   const saved=hydrateWorld(JSON.parse(JSON.stringify(w)));
-  assert.equal(getCooperation(saved,s,next.id).cost,paid+Math.ceil(base(next)*(1-Math.min(.40,s.internationalAidLevel*.05))));
+  assert.equal(getCooperation(saved,s,next.id).cost,paid+Math.ceil(2*base(next)*(1-Math.min(.40,s.internationalAidLevel*.05))));
   s.internationalAidLevel++;
-  assert.equal(getCooperation(w,s,next.id).cost,paid+Math.ceil(base(next)*(1-s.internationalAidLevel*.05)));
+  assert.equal(getCooperation(w,s,next.id).cost,paid+Math.ceil(2*base(next)*(1-s.internationalAidLevel*.05)));
   assert.ok(getCooperation(w,s,next.id).cost>paid);
  }
 });
@@ -31,7 +33,7 @@ test('old saves reconstruct cumulative offsets without changing existing ownersh
  delete w.cooperationPrices;
  const restored=hydrateWorld(w);
  assert.deepEqual(restored.partners,w.partners);
- assert.equal(getCooperation(restored,s,second[0].id).cost,base(first.at(-1))+base(second[0]));
+ assert.equal(getCooperation(restored,s,second[0].id).cost,2*Math.max(...first.filter(c=>c.id!==w.origin).map(base))+2*base(second[0]));
 });
 test('corruption caps confidence even with huge stored communism, and audit recovery restores it',()=>{
  const {s,w}=start();s.corruption=650;
@@ -75,4 +77,19 @@ test('ownership selector, common confidence and separated investment benefit/ris
  assert.match(app,/stats\.replaceChildren\(\.\.\.cells,benefit,risk\)/);
  assert.match(app,/setText\(risk,offer\?politicalRiskText\(offer\)/);
  assert.match(app,/convertBilateralAgreement\(world,state,agreementSelect.value/);
+});
+
+test('existing wave with a huge surplus is locked once on migration and stays reachable',()=>{
+ const {s,w}=start();const waves=getCampaignWaves(w);
+ w.partners=waves.slice(0,3).flat().filter(c=>c.id!==w.origin).map(c=>c.id);
+ const restored=hydrateWorld(w);
+ assert.equal(ensureWaveCommunismAnchor(restored,s),true);
+ const next=waves[3].map(c=>getCooperation(restored,s,c.id));
+ assert.ok(next.every(o=>o.unlocked&&!o.available&&o.threshold>s.communism));
+ const cheapest=next.sort((a,b)=>a.threshold-b.threshold)[0];
+ s.communism=cheapest.threshold;
+ const reloaded=hydrateWorld(JSON.parse(JSON.stringify(restored)));
+ assert.equal(ensureWaveCommunismAnchor(reloaded,s),false);
+ assert.equal(getCooperation(reloaded,s,cheapest.id).threshold,cheapest.threshold);
+ assert.equal(cooperate(reloaded,s,cheapest.id).ok,true);
 });

@@ -118,22 +118,10 @@ function getCampaign(origin){
   waves.push(current);
   for(const c of current)byWave.set(c.id,waves.length);
  }
- // Each wave starts above the highest actual threshold in the previous wave.
- // Use the maximum instead of purchase order so leaving an easy country last
- // cannot lower the next wave. Derived from geography; old saves need no migration.
- const byThreshold=new Map();
- let offset=0;
- for(const wave of waves){
-  let peak=offset;
-  for(const country of wave){
-   if(country.id===origin)continue;
-   const threshold=offset+getPoliticalDifficulty(country).threshold;
-   byThreshold.set(country.id,threshold);
-   peak=Math.max(peak,threshold);
-  }
-  offset=peak;
- }
- const result={order:Object.freeze(order),waves:Object.freeze(waves),byWave,byThreshold};
+ // Political requirements are doubled and each wave starts above the
+ // previous wave's highest requirement, regardless of purchase order.
+ const waveBasePeaks=waves.map(wave=>Math.max(0,...wave.filter(c=>c.id!==origin).map(c=>2*getPoliticalDifficulty(c).threshold)));
+ const result={order:Object.freeze(order),waves:Object.freeze(waves),byWave,waveBasePeaks};
  waveCache.set(origin,result);
  return result;
 }
@@ -173,7 +161,7 @@ export const MILESTONES=Object.freeze([[5,"Premier collectif créé : chaque ges
 /** Complete listening grants 3 minutes worth of passive communism, minimum 10 points. */
 export const ANTHEM_REWARD_MULTIPLIER=3;
 export const ANTHEM_MIN_REWARD=10;
-export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[],cooperationPrices:{}});
+export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[],cooperationPrices:{},waveCommunismAnchors:{}});
 export function hydrateWorld(raw){
   const w=createWorld();
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.version!==1)return w;
@@ -183,6 +171,12 @@ export function hydrateWorld(raw){
     for(const id of w.partners){
       const price=raw.cooperationPrices[id];
       if(Number.isSafeInteger(price)&&price>0)w.cooperationPrices[id]=price;
+    }
+  }
+  if(raw.waveCommunismAnchors&&typeof raw.waveCommunismAnchors==='object'){
+    for(let wave=2;wave<=WAVE_COUNT;wave++){
+      const anchor=raw.waveCommunismAnchors[wave];
+      if(Number.isFinite(anchor)&&anchor>=0)w.waveCommunismAnchors[wave]=anchor;
     }
   }
   if(Number.isSafeInteger(raw.usImports)&&raw.usImports>=0&&raw.usImports<=10000)w.usImports=raw.usImports;
@@ -202,23 +196,37 @@ export function getConfidence(state){
 const baseCooperationCost=c=>c.id===USA_COUNTRY_ID?USA_COOPERATION_COST:
   Math.round((1500+getPoliticalDifficulty(c).threshold*6.5)/50)*50;
 const solidarityDiscount=state=>Math.min(.40,(state.internationalAidLevel||0)*.05)+Math.min(.03,Math.max(0,(state.internationalAidLevel||0)-8)*.01);
-/** The last actual payment in each completed wave becomes the next wave's
- * fixed surcharge. Older saves have purchase order but not historical prices:
- * reconstruct the surcharge from undiscounted base costs, without charging again.
- * For a future, incomplete wave, use its highest projected price as a preview. */
+/** Freeze the accumulated score upon unlocking a wave, so accumulated
+ * production cannot make the entire next wave immediately affordable.
+ * Also migrates an already-unlocked wave in an existing save exactly once. */
+export function ensureWaveCommunismAnchor(w,state){
+ const wave=getWorldStage(w);
+ if(wave<2||wave>WAVE_COUNT)return false;
+ const anchors=(w.waveCommunismAnchors??={});
+ if(Number.isFinite(anchors[wave]))return false;
+ anchors[wave]=Math.max(0,Number(state.communism)||0);
+ return true;
+}
+function waveThresholdOffset(w,id){
+ const campaign=getCampaign(w.origin),targetWave=campaign?.byWave.get(id);
+ if(!targetWave)return 0;
+ let offset=0;
+ for(let wave=1;wave<=targetWave;wave++){
+  offset=Math.max(offset,w.waveCommunismAnchors?.[wave]??0);
+  if(wave<targetWave)offset+=campaign.waveBasePeaks[wave-1];
+ }
+ return offset;
+}
+/** Use the highest amount actually paid, never the last purchase. Reconstruct
+ * missing historical payments at the new undiscounted rate. Discounts apply
+ * only to the new country's doubled base cost, not the inherited surcharge. */
 function waveCostOffset(w,id){
  const campaign=getCampaign(w.origin),targetWave=campaign?.byWave.get(id);
  if(!targetWave||targetWave===1)return 0;
  let offset=0;
  for(const wave of campaign.waves.slice(0,targetWave-1)){
-  const ids=new Set(wave.filter(c=>c.id!==w.origin).map(c=>c.id));
-  const purchases=w.partners.filter(partner=>ids.has(partner));
-  if(purchases.length===ids.size){
-   const last=purchases.at(-1);
-   offset=w.cooperationPrices?.[last]??offset+baseCooperationCost(byId.get(last));
-  }else{
-   offset+=Math.max(...wave.filter(c=>c.id!==w.origin).map(c=>baseCooperationCost(c)));
-  }
+  offset=Math.max(offset,...wave.filter(c=>c.id!==w.origin).map(c=>
+    w.cooperationPrices?.[c.id]??offset+2*baseCooperationCost(c)));
  }
  return offset;
 }
@@ -226,9 +234,9 @@ export function getCooperation(w,state,id){
   const c=byId.get(id);if(!c)return null;
   const index=Number(id);
   const political=getPoliticalDifficulty(c);
-  const threshold=getCampaign(w.origin)?.byThreshold.get(id)??political.threshold;
+  const threshold=waveThresholdOffset(w,id)+2*political.threshold;
   const baseCost=baseCooperationCost(c);
-  const cost=w.cooperationPrices?.[id]??waveCostOffset(w,id)+Math.ceil(baseCost*(1-solidarityDiscount(state)));
+  const cost=w.cooperationPrices?.[id]??waveCostOffset(w,id)+Math.ceil(2*baseCost*(1-solidarityDiscount(state)));
   const joined=w.partners.includes(id),home=w.origin===id;
   const unlocked=home||joined||isCountryVisible(w,id);
   const confidence=getConfidence(state);
@@ -242,9 +250,11 @@ export function cooperate(w,state,id){
   if(state.communism<c.threshold)return {ok:false,reason:"locked"};
   if(!c.confidenceOk)return {ok:false,reason:"corruption"};
   if(state.cash<c.cost)return {ok:false,reason:"funds"};
+  const previousStage=getWorldStage(w);
   state.cash-=c.cost;state.counters.production+=c.productionBonus;state.counters.taxes+=c.taxesBonus;state.communism+=c.communismBonus;
   w.partners.push(id);
   (w.cooperationPrices??={})[id]=c.cost;
+  if(getWorldStage(w)>previousStage)ensureWaveCommunismAnchor(w,state);
   if(w.bilateral.includes(id)){
     w.bilateral=w.bilateral.filter(x=>x!==id);
     state.bilateralAgreements=w.bilateral.length;
