@@ -358,6 +358,29 @@ export function getCommunismPerMinute(state){
  return total;
 }
 
+/** Complete listening grants 3 minutes of passive communism below 20/min, then 4 plus one for each additional 20/min, minimum 10 points. */
+export const ANTHEM_REWARD_MULTIPLIER=3;
+export const ANTHEM_BOOSTED_REWARD_MULTIPLIER=4;
+export const ANTHEM_BOOSTED_RATE_THRESHOLD=20;
+export const ANTHEM_MIN_REWARD=10;
+/** Reward is determined at audio completion, with a baseline +10 communism.
+ * The 3x multiplier takes over only when it exceeds that minimum;
+ * at 20 communism/minute the multiplier becomes 4x, with +1 per
+ * additional complete tranche of 20 communism/minute.
+ * Preserve fractional points above the threshold.
+ */
+export function getAnthemReward(state){
+ const rate=getCommunismPerMinute(state);
+ const multiplier=rate>=ANTHEM_BOOSTED_RATE_THRESHOLD
+  ?ANTHEM_BOOSTED_REWARD_MULTIPLIER+Math.floor(rate/ANTHEM_BOOSTED_RATE_THRESHOLD)-1
+  :ANTHEM_REWARD_MULTIPLIER;
+ return Math.max(ANTHEM_MIN_REWARD,Math.min(1e100,Number.isFinite(rate)?rate*multiplier:0));
+}
+/** Five-year plans pay at least 500 points, or five current anthem bonuses. */
+export function getPlanCommunismReward(state){
+ return Math.max(RULES.planCommunismReward,cap(5*getAnthemReward(state)));
+}
+
 /** Public services face new needs when economic activity and the population of
  * enterprises expand. Milestones are deterministic, with a fifteen-minute
  * minimum separation and no retroactive backlog for existing saves.
@@ -554,7 +577,7 @@ export function getStats(state, now = Date.now()) {
       remainingMs: state.plan.remainingMs,
       durationMs: state.plan.status === 'idle' ? planDuration(state) : state.plan.durationMs,
       nextDurationMs: planDuration(state),
-      reward: planReward(state), communismReward: RULES.planCommunismReward, completed: state.plan.completed },
+      reward: planReward(state), communismReward: getPlanCommunismReward(state), completed: state.plan.completed },
     offline: { ...state.offline },
   };
 }
@@ -888,7 +911,7 @@ export function claimPlan(state, now = Date.now()) {
   if (state.plan.status !== 'ready') return { ok: false, reason: 'plan-not-ready', earned: 0 };
   const earned = addMoney(state, planReward(state));
   const previousCommunism = state.communism;
-  state.communism = cap(previousCommunism + RULES.planCommunismReward);
+  state.communism = cap(previousCommunism + getPlanCommunismReward(state));
   state.plan.completed = Math.min(RULES.maxOwned, state.plan.completed + 1);
   state.plan.status = 'idle';
   state.plan.remainingMs = 0;

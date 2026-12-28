@@ -46,6 +46,8 @@ Les seuils politiques sont des paramètres **fictionnels d'équilibrage du jeu**
 
 Le lecteur de **L'Internationale** permet la lecture, la pause et la reprise, avec un indicateur circulaire de progression. Le bonus de communisme est affiché dynamiquement sur le lecteur et attribué à la fin de l'extrait prévu. Son montant dépend du rythme de production de communisme : le calcul est `max(10, 3 × communisme/min)` en dessous de 20 communisme/min, puis le multiplicateur passe à 4 à partir de 20, à 5 à partir de 40, à 6 à partir de 60, etc. : `(3 + floor(communisme/min / 20)) × communisme/min`.
 
+La récompense en communisme du plan quinquennal vaut au minimum 500 points, ou cinq fois le bonus courant de la chanson si celui-ci dépasse 100. Le montant est calculé à l’affichage et au moment de la récupération, y compris pour un plan déjà lancé ; les roubles et la durée ne changent pas.
+
 Le lecteur utilise des éléments de texte indépendants de son illustration pour conserver une bonne lisibilité. La version web de test utilise un extrait audio local. La documentation Android explique comment les médias sont intégrés aux constructions mobiles.
 
 ## Démarrer en local

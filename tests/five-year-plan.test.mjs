@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES } from '../web/runtime-anthem-v15/game-data.js';
 import {
-  advance, applyCommunismPenalty, claimPlan, createState, exportState, getStats, hydrateState, startPlan,
+  advance, applyCommunismPenalty, claimPlan, createState, exportState, getStats, hydrateState, startPlan, getPlanCommunismReward,
 } from '../web/runtime-anthem-v15/engine.js';
+
+import {getAnthemReward} from '../web/runtime-anthem-v15/world.js';
 
 const now = 1700000000000;
 
@@ -51,7 +53,7 @@ test('a plan stays available below the launch threshold after a political penalt
   assert.equal(startPlan(claimed, end).ok, true);
 });
 
-test('duration is fixed at launch, rouble rewards grow, and communism rewards stay fixed', () => {
+test('duration is fixed at launch, rouble rewards grow, and communism rewards retain their minimum at low production', () => {
   const state = createState(now);
   state.communism = RULES.planUnlock;
   state.owned.beer = 1;
@@ -70,4 +72,32 @@ test('duration is fixed at launch, rouble rewards grow, and communism rewards st
   assert.equal(startPlan(state, firstEnd).durationMs, RULES.minimumPlanDurationMs);
   assert.deepEqual(claimPlan(state, firstEnd + RULES.minimumPlanDurationMs), { ok: true, earned: 6000000, communism: RULES.planCommunismReward });
   assert.equal(state.communism, RULES.planUnlock + 2 * RULES.planCommunismReward);
+});
+
+test('plan communism reward is five anthem bonuses above 100 and at least 500 otherwise',()=>{
+ const s=createState(now);s.worldEconomyEnabled=true;s.communism=RULES.planUnlock;
+ for(const [count,anthem,plan] of [[0,10,500],[2400,96,500],[2500,100,500],[2501,100.04,500.2],[4000,200,1000],[6000,360,1800]]){
+  s.owned.matches=count;
+  assert.ok(Math.abs(getAnthemReward(s)-anthem)<1e-9);
+  assert.ok(Math.abs(getPlanCommunismReward(s)-plan)<1e-9);
+  assert.ok(Math.abs(getStats(s,now).plan.communismReward-plan)<1e-9);
+ }
+});
+
+test('already running plans keep their duration and use the latest anthem bonus when claimed after reload',()=>{
+ const s=createState(now);s.worldEconomyEnabled=true;s.communism=RULES.planUnlock;
+ s.owned.matches=2400;
+ const plan=startPlan(s,now);
+ assert.equal(getStats(s,now).plan.communismReward,500);
+ s.owned.matches=6000;
+ assert.equal(getStats(s,now).plan.communismReward,1800);
+ assert.equal(getStats(s,now).plan.durationMs,plan.durationMs);
+ const end=now+plan.durationMs;
+ advance(s,end);
+ const loaded=hydrateState(exportState(s,end),end);
+ const before=loaded.communism;
+ assert.equal(getStats(loaded,end).plan.communismReward,1800);
+ assert.deepEqual(claimPlan(loaded,end),{ok:true,earned:RULES.planReward,communism:1800});
+ assert.equal(loaded.communism,before+1800);
+ assert.equal(claimPlan(loaded,end).ok,false);
 });
