@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-28-anthem-boost-3';
+const APP_VERSION='2026-12-28-anthem-tiers-4';
 import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-27-world-balance-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
@@ -7,7 +7,7 @@ import {
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
 } from './engine.js?v=2026-12-27-world-balance-1';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-28-anthem-boost-3';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-28-anthem-tiers-4';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
