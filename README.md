@@ -44,7 +44,7 @@ Les seuils politiques sont des paramètres **fictionnels d'équilibrage du jeu**
 
 ### Musique des camarades
 
-Le lecteur de **L'Internationale** permet la lecture, la pause et la reprise, avec un indicateur circulaire de progression. Le bonus de communisme est affiché dynamiquement sur le lecteur et attribué à la fin de l'extrait prévu. Son montant dépend du rythme de production de communisme : le calcul est `max(10, 3 × communisme/min)` en dessous de 15 communisme/min, puis `5 × communisme/min` à partir de 15.
+Le lecteur de **L'Internationale** permet la lecture, la pause et la reprise, avec un indicateur circulaire de progression. Le bonus de communisme est affiché dynamiquement sur le lecteur et attribué à la fin de l'extrait prévu. Son montant dépend du rythme de production de communisme : le calcul est `max(10, 3 × communisme/min)` en dessous de 20 communisme/min, puis le multiplicateur passe à 5 à partir de 20, à 6 à partir de 40, à 7 à partir de 60, etc. : `(4 + floor(communisme/min / 20)) × communisme/min`.
 
 Le lecteur utilise des éléments de texte indépendants de son illustration pour conserver une bonne lisibilité. La version web de test utilise un extrait audio local. La documentation Android explique comment les médias sont intégrés aux constructions mobiles.
 

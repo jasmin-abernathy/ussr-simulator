@@ -158,10 +158,10 @@ export function getVisibleCountries(world){
  return ordered.filter(c=>isCountryVisible(world,c.id));
 }
 export const MILESTONES=Object.freeze([[5,"Premier collectif créé : chaque geste compte !"],[25,"La solidarité s'organise : garde le cap !"],[100,"Ton économie coopérative trouve son élan !"],[250,"Les premières initiatives commencent à transformer le quotidien !"],[500,"De nouveaux possibles s'ouvrent à toi !"],[1000,"La coopération traverse les frontières !"],[2500,"Les solidarités se renforcent sur plusieurs continents !"],[5000,"Ton projet commun prend une dimension internationale !"],[10000,"Une fédération de coopérations se dessine. Bravo !"],[25000,"Les solidarités se multiplient : un autre monde se construit !"],[50000,"De pays en pays, les initiatives convergent !"]].map(([threshold,message])=>({threshold,message})));
-/** Complete listening grants 3 minutes of passive communism, or 5 from 15/min, minimum 10 points. */
+/** Complete listening grants 3 minutes of passive communism below 20/min, then 5 plus one for each additional 20/min, minimum 10 points. */
 export const ANTHEM_REWARD_MULTIPLIER=3;
 export const ANTHEM_BOOSTED_REWARD_MULTIPLIER=5;
-export const ANTHEM_BOOSTED_RATE_THRESHOLD=15;
+export const ANTHEM_BOOSTED_RATE_THRESHOLD=20;
 export const ANTHEM_MIN_REWARD=10;
 export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[],cooperationPrices:{},waveCommunismAnchors:{}});
 export function hydrateWorld(raw){
@@ -298,12 +298,15 @@ export function celebrate(w,points){const result=[];for(const m of MILESTONES)if
  */
 /** Reward is determined at audio completion, with a baseline +10 communism.
  * The 3x multiplier takes over only when it exceeds that minimum;
- * at 15 communism/minute or more the multiplier becomes 5x.
+ * at 20 communism/minute the multiplier becomes 5x, with +1 per
+ * additional complete tranche of 20 communism/minute.
  * Preserve fractional points above the threshold.
  */
 export function getAnthemReward(state){
  const rate=getCommunismPerMinute(state);
- const multiplier=rate>=ANTHEM_BOOSTED_RATE_THRESHOLD?ANTHEM_BOOSTED_REWARD_MULTIPLIER:ANTHEM_REWARD_MULTIPLIER;
+ const multiplier=rate>=ANTHEM_BOOSTED_RATE_THRESHOLD
+  ?ANTHEM_BOOSTED_REWARD_MULTIPLIER+Math.floor(rate/ANTHEM_BOOSTED_RATE_THRESHOLD)-1
+  :ANTHEM_REWARD_MULTIPLIER;
  return Math.max(ANTHEM_MIN_REWARD,Math.min(1e100,Number.isFinite(rate)?rate*multiplier:0));
 }
 export function rewardAnthem(world,state){
