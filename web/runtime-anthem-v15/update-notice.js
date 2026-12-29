@@ -11,7 +11,7 @@ const read=async(fetcher,url)=>{
 };
 const validCode=value=>Number.isSafeInteger(value)&&value>0;
 const validNotice=value=>value&&typeof value.id==='string'&&/^[a-zA-Z0-9._-]{1,80}$/.test(value.id)&&typeof value.fr==='string'&&value.fr.length<=1000&&typeof value.en==='string'&&value.en.length<=1000;
-export async function checkUpdateNotice({native=false,storage,fetcher=fetch}={}){
+export async function checkUpdateNotice({native=false,storage,fetcher=fetch,ignoreDismissed=false}={}){
  // A web visit is not an installed APK. Never infer an installed version from
  // a previous visit or from an independent release announcement.
  if(!native)return null;
@@ -21,8 +21,8 @@ export async function checkUpdateNotice({native=false,storage,fetcher=fetch}={})
  ]);
  if(!validCode(latest?.versionCode)||!validCode(installed?.versionCode)||latest.versionCode<=installed.versionCode)return null;
  const id='apk:'+latest.versionCode;
- if(storage?.getItem('cws:dismissed-update:'+id)==='1')return null;
+ if(!ignoreDismissed&&storage?.getItem('cws:dismissed-update:'+id)==='1')return null;
  const notice=await read(fetcher,ROOT+'update-news.json');
- return {id,native:true,version:'0.1.'+latest.versionCode,url:RELEASE,
+ return {id,native:true,versionCode:latest.versionCode,version:'0.1.'+latest.versionCode,url:RELEASE,
   message:validNotice(notice)&&notice.versionCode===latest.versionCode?notice:null};
 }

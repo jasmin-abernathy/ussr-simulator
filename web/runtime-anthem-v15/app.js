@@ -1,5 +1,5 @@
-const APP_VERSION='2026-12-29-version-alert-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-public-funding-1';
+const APP_VERSION='2026-12-29-native-updates-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-native-updates-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
@@ -8,7 +8,8 @@ import {
   advanceDiplomacy, getDiplomaticCrises, resolveDiplomaticCrisis, corruptionReserveLossRate, purchaseFunds,
 } from './engine.js?v=2026-12-29-public-funding-1';
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-29-public-funding-1';
-import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-version-alert-1';
+import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-native-updates-1';
+import { getNativeUpdater, runNativeUpdate } from './native-updater.js?v=2026-12-29-native-updates-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -103,7 +104,7 @@ function closeDialog(dialog) {
 }
 
 function save({ backup = false } = {}) {
-  if (!canWrite) return;
+  if (!canWrite) return false;
   try {
     if (backup) {
       const previous = localStorage.getItem(SAVE_KEY);
@@ -114,7 +115,8 @@ function save({ backup = false } = {}) {
     dirty = false;
     if ($('storage-warning')) $('storage-warning').hidden = true;
     setText($('save-status'), 'Partie sauvegardée sur cet appareil');
-  } catch { storageFailure(); }
+    return true;
+  } catch { storageFailure(); return false; }
 }
 
 bindLanguageControls(()=>save());
@@ -1689,24 +1691,107 @@ function renderWorld(){
 }
 if(!world.origin)requestAnimationFrame(showCountryDialog);
 
-// In-game only: no permissions, tracking, background notifications or external scripts.
-let checkingUpdate=false;
-async function refreshUpdateNotice(){
- if(checkingUpdate||document.hidden)return;
+// Updates are opt-in, limited to foreground play, and validated again by Android.
+const nativeInstall=document.documentElement.dataset.nativeApp==='true';
+const updater=getNativeUpdater(window.Capacitor,nativeInstall);
+const AUTO_UPDATE_KEY='cws:auto-update-enabled';
+let autoUpdate=false;
+try{autoUpdate=localStorage.getItem(AUTO_UPDATE_KEY)==='1';}catch{}
+let checkingUpdate=false, updateRunning=false, currentUpdate=null, autoAttempted=0;
+const updateMessages={
+ permission:'Autorise les installations dans les paramètres Android, puis réessaie.',
+ downloading:'Téléchargement et vérification de la mise à jour…',
+ installing:'Partie sauvegardée. Installation de la mise à jour…',
+ submitted:'Installation demandée à Android.',
+ confirmation:'Confirme la mise à jour dans la fenêtre Android.',
+ installed:'Mise à jour installée.',
+ failed:'Mise à jour interrompue. Tu peux réessayer ou télécharger l’APK.',
+ 'save-failed':'Sauvegarde impossible : installation annulée.',
+ current:'Aucune mise à jour disponible.',
+ deferred:'Installation reportée.',
+ busy:'Une mise à jour est déjà en cours.'
+};
+function updateStatus(status){
+ for(const id of ['update-progress','native-update-status']){
+  const node=$(id);if(!node)continue;
+  node.hidden=!status;
+  setText(node,updateMessages[status]??'');
+ }
+}
+function updateButtons(){
+ $('update-install').disabled=updateRunning;
+ $('update-check-now').disabled=updateRunning;
+ $('update-notice-dismiss').disabled=updateRunning;
+}
+async function refreshPermission(){
+ if(!updater)return;
+ try{$('update-permission').hidden=(await updater.status()).allowed===true;}catch{}
+}
+async function installUpdate(automatic=false){
+ if(!updater||!currentUpdate||updateRunning||!canWrite||document.hidden)return;
+ const versionCode=currentUpdate.versionCode;
+ if(automatic&&(!autoUpdate||autoAttempted===versionCode))return;
+ updateRunning=true;updateButtons();
+ try{
+  const result=await runNativeUpdate({plugin:updater,versionCode,automatic,
+   canContinue:()=>canWrite&&!document.hidden&&(!automatic||autoUpdate),
+   save:()=>save({backup:true}),
+   onStatus:status=>{if(automatic&&status==='downloading')autoAttempted=versionCode;updateStatus(status);}
+  });
+  if(result!=='submitted'){
+   updateRunning=false;
+   if(result!=='deferred'&&(!automatic||result!=='permission'))updateStatus(result);
+   if(result==='permission')await refreshPermission();
+   if(result==='current'){$('update-notice').hidden=true;currentUpdate=null;}
+  }
+ }catch{
+  updateRunning=false;updateStatus('failed');$('update-notice-action').hidden=false;
+ }finally{updateButtons();}
+}
+async function refreshUpdateNotice({force=false}={}){
+ if(checkingUpdate||document.hidden||updateRunning)return;
  checkingUpdate=true;
  try{
-  const result=await checkUpdateNotice({native:document.documentElement.dataset.nativeApp==='true',storage:localStorage});
+  await refreshPermission();
+  const result=await checkUpdateNotice({native:nativeInstall,storage:localStorage,ignoreDismissed:force});
   const panel=$('update-notice');
-  if(!result){panel.hidden=true;$('update-notice-action').removeAttribute('href');return;}
+  if(!result){panel.hidden=true;currentUpdate=null;$('update-notice-action').removeAttribute('href');if(force)updateStatus('current');return;}
+  if(currentUpdate?.versionCode!==result.versionCode)updateStatus(null);
+  currentUpdate=result;
   setText($('update-notice-title'),'Nouvelle version disponible');
   $('update-notice-message').textContent=(result.message?.[language]||result.message?.fr||t('Une mise à jour du jeu a été publiée sur GitHub.'))+(result.version?' · '+result.version:'');
   const action=$('update-notice-action');
   action.href=result.url;
   setText(action,'Télécharger la mise à jour Android');
-  $('update-notice-dismiss').onclick=()=>{try{localStorage.setItem('cws:dismissed-update:'+result.id,'1');}catch{}panel.hidden=true;};
+  action.hidden=!!updater;
+  $('update-install').hidden=!updater;
+  $('update-notice-dismiss').onclick=()=>{try{localStorage.setItem('cws:dismissed-update:'+result.id,'1');}catch{}panel.hidden=true;currentUpdate=null;};
   panel.hidden=false;
+  if(force)closeDialog($('settings-dialog'));
+  if(updater&&autoUpdate&&!force)void installUpdate(true);
  }catch{}finally{checkingUpdate=false;}
 }
-refreshUpdateNotice();
-setInterval(refreshUpdateNotice,15*60*1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshUpdateNotice();});
+if(updater){
+ $('native-update-settings').hidden=false;
+ $('auto-update-enabled').checked=autoUpdate;
+ $('auto-update-enabled').addEventListener('change',()=>{
+  try{
+   autoUpdate=$('auto-update-enabled').checked;
+   localStorage.setItem(AUTO_UPDATE_KEY,autoUpdate?'1':'0');
+  }catch{autoUpdate=false;$('auto-update-enabled').checked=false;storageFailure();}
+  if(autoUpdate){autoAttempted=0;void refreshUpdateNotice();}
+ });
+ $('update-permission').addEventListener('click',async()=>{
+  try{await updater.requestPermission();updateStatus('permission');}catch{updateStatus('failed');}
+ });
+ $('update-install').addEventListener('click',()=>void installUpdate(false));
+ $('update-check-now').addEventListener('click',()=>{void refreshUpdateNotice({force:true});});
+ try{await updater.addListener('installStatus',({status})=>{
+  updateStatus(status);
+  if(status==='confirmation')$('update-notice-action').hidden=false;
+  if(status==='failed'||status==='installed'){updateRunning=false;updateButtons();if(status==='failed')$('update-notice-action').hidden=false;}
+ });}catch{}
+}
+void refreshUpdateNotice();
+setInterval(()=>void refreshUpdateNotice(),15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshUpdateNotice();});
