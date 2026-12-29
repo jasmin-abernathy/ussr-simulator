@@ -53,9 +53,15 @@ export function spendPurchaseFunds(state,cost){
  else state.cash=Math.max(0,state.cash-cost);
  return true;
 }
-export const corruptionTaxLeakage=state=>.45*Math.max(0,state.corruption||0)/(150+Math.max(0,state.corruption||0));
-// A reserve loses at most 0.15% per minute; no sudden confiscation.
+// Corruption may consume at most 15% of public revenue before corruption.
+export const MAX_CORRUPTION_REVENUE_LOSS=.15;
+export const corruptionTaxLeakage=state=>MAX_CORRUPTION_REVENUE_LOSS*Math.max(0,state.corruption||0)/(150+Math.max(0,state.corruption||0));
+// The nominal reserve erosion is additionally limited by the unused revenue-loss allowance.
 export const corruptionReserveLossRate=state=>.0015*Math.max(0,state.corruption||0)/(200+Math.max(0,state.corruption||0));
+function cappedReserveLoss(state,finances,seconds,budget){
+ const allowance=Math.max(0,finances.revenueBeforeCorruptionPerSecond*MAX_CORRUPTION_REVENUE_LOSS-finances.corruptionTaxLossPerSecond)*seconds;
+ return Math.min(allowance,Math.max(0,budget)*(-Math.expm1(-corruptionReserveLossRate(state)*seconds/60)));
+}
 function addPublicMoney(state,amount,countAsTax=false){
  const credited=Math.min(cap(amount),RULES.maxNumber-state.publicBudget);
  state.publicBudget+=credited;
@@ -67,7 +73,7 @@ function addPublicMoney(state,amount,countAsTax=false){
 export function createState(now = Date.now()) {
   return {
     version: RULES.saveVersion,
-    cash: 0, totalEarned: 0, publicBudget: 0, publicFundingVersion: 1, corruptionLoss: 0, infrastructureCosts: 0, infrastructureCashLoss: 0, publicTaxesCollected: 0, publicSpent: 0, publicServicesLevel: 0, internationalAidLevel: 0, publicTransportLevel: 0, publicHousingLevel: 0, transparencyHouses: 0, citizensInspectorates: 0, publicNeedsPending: 0, publicNeedsGenerated: 0, publicNeedsResolved: 0, publicNeedNextScore: 1, publicNeedLastAt: 0, corruptionAudits: 0, lastAuditAt: 0, auditCharges: 1, auditChargeAt: time(now), crisesPending: 0, crisesGenerated: 0, crisisRemainderMs: 0, clicks: 0, automaticSeconds: 0, communism: 0, corruption: 0, importsOwned: 0, bureaucracyOffices: 0, propagandaAgencies: 0, mobilizationHouses: 0, ideologyInstitutes: 0, bilateralAgreements: 0, usCapitalist: true, worldEconomyEnabled: false, taxPolicy: 'social', customTaxRate: 30, secondRemainderMs: 0, communismRemainderMs: 0, economyTickMode: 'seconds-v1',
+    cash: 0, totalEarned: 0, publicBudget: 0, publicFundingVersion: 1, corruptionLoss: 0, infrastructureCosts: 0, infrastructureCashLoss: 0, publicTaxesCollected: 0, publicSpent: 0, publicServicesLevel: 0, internationalAidLevel: 0, publicTransportLevel: 0, publicHousingLevel: 0, transparencyHouses: 0, citizensInspectorates: 0, publicNeedsPending: 0, publicNeedsGenerated: 0, publicNeedsResolved: 0, publicNeedNextScore: 1, publicNeedLastAt: 0, corruptionAudits: 0, lastAuditAt: 0, auditCharges: 1, auditChargeAt: time(now), crisesPending: 0, crisesGenerated: 0, crisisRemainderMs: 0, clicks: 0, automaticSeconds: 0, communism: 0, corruption: 0, importsOwned: 0, bureaucracyOffices: 0, propagandaAgencies: 0, mobilizationHouses: 0, ideologyInstitutes: 0, bilateralAgreements: 0, usCapitalist: true, worldEconomyEnabled: false, taxPolicy: 'social', taxPresetVersion: 2, customTaxRate: 30, secondRemainderMs: 0, communismRemainderMs: 0, economyTickMode: 'seconds-v1',
     owned: Object.fromEntries(ACTIVITIES.map(item => [item.id, 0])),
     counters: { production: RULES.initialProduction, taxes: 0, productionBonusPercent: 0, taxBonusPercent: 0 },
     productionSteps: 0, taxSteps: 0,
@@ -134,10 +140,17 @@ export function hydrateState(raw, now = Date.now()) {
   state.usCapitalist=raw.usCapitalist===false?false:true;
   state.worldEconomyEnabled=raw.worldEconomyEnabled===true;
   state.taxPolicy=['social','balanced','solidarity'].includes(raw.taxPolicy)?raw.taxPolicy:'social';
-  if(raw.publicFundingVersion!==1)state.taxPolicy=raw.taxPolicy==='solidarity'?'balanced':'social';
+  if(raw.publicFundingVersion!==1){
+    state.taxPolicy=raw.taxPolicy==='solidarity'?'custom':'social';
+    if(state.taxPolicy==='custom')state.customTaxRate=50;
+  }
   if(raw.publicFundingVersion===1&&validCustomTaxRate(raw.customTaxRate)){
     state.customTaxRate=raw.customTaxRate;
     if(raw.taxPolicy==='custom')state.taxPolicy='custom';
+  }
+  // Preserve the actual rate selected in saves made with the former presets.
+  if(raw.publicFundingVersion===1&&raw.taxPresetVersion!==2&&['balanced','solidarity'].includes(raw.taxPolicy)){
+    state.taxPolicy='custom';state.customTaxRate=raw.taxPolicy==='balanced'?50:70;
   }
   // Legacy saves used minute-long payout intervals. Preserve fractional
   // progress but do not grant 60 seconds of retroactive income on migration.
@@ -255,7 +268,7 @@ const production = state => {
     : cap(RULES.initialProduction+manualProductionBonus(state));
 };
 const taxes = state => grossTaxes(state) * (1-inflation(state.taxSteps,RULES.taxInflationStep)/100)
- * (1-Math.min(35,Math.floor((state.corruption||0)/25))/100);
+ * (1-Math.min(15,Math.floor((state.corruption||0)/25))/100);
 const commerceRevenuePerSecond = state => state.worldEconomyEnabled?(
   (state.owned.gum||0)*4+(state.owned.beer||0)*8+(state.owned.trading||0)*20+
   (state.owned.soda||0)*25+(state.owned.grocery||0)*35+
@@ -468,6 +481,7 @@ export const PUBLIC_PROGRAM_CAPS=Object.freeze({
  * international solidarity remains a voluntary diplomatic investment.
  * The figures are computed from gross activity to avoid feedback loops.
  */
+export const MAX_INFRASTRUCTURE_PRESSURE=.45;
 export function getInfrastructureNeeds(state,grossPerSecond,owned){
  if(!state.worldEconomyEnabled||grossPerSecond<=0||owned<=0)
    return {active:false,required:{services:0,transport:0,housing:0},missing:{services:0,transport:0,housing:0},costPerSecond:0,pressure:0};
@@ -482,7 +496,7 @@ export function getInfrastructureNeeds(state,grossPerSecond,owned){
   transport:Math.max(0,required.transport-(state.publicTransportLevel||0)),
   housing:Math.max(0,required.housing-(state.publicHousingLevel||0))
  };
- const pressure=Math.min(.45,missing.services*.12+missing.transport*.10+missing.housing*.10);
+ const pressure=Math.min(MAX_INFRASTRUCTURE_PRESSURE,missing.services*.12+missing.transport*.10+missing.housing*.10);
  return {active:stage>0,required,missing,pressure,costPerSecond:cap(grossPerSecond*pressure)};
 }
 export function getPublicProgramCaps(state){
@@ -605,13 +619,29 @@ export function getStats(state, now = Date.now()) {
   };
 }
 
-function priceFor(item, index, owned, radioCount) {
+// World economy prices are funded by tax receipts, not by the full turnover.
+export const WORLD_ACTIVITY_PRICE_FACTOR=.5;
+export const WORLD_ACTIVITY_TARGET_SECONDS=3600;
+const WORLD_ACTIVITY_TARGET_TAX=.9;
+function worldActivityBasePrice(item,index){
+  const reduced=item.initialPrice*WORLD_ACTIVITY_PRICE_FACTOR;
+  if(index===0)return reduced;
+  // A first purchase of the next tier should be financeable with the proceeds
+  // of a single established business from an earlier tier, at 90% taxation,
+  // even with maximum infrastructure pressure and corruption losses (before
+  // additional crises). Prices never depend on the player's chosen rate.
+  const priorGross=Math.max(...ACTIVITIES.slice(0,index).map(a=>BUSINESS_TYPES[a.id][0]*BUSINESS_REBALANCE/60));
+  const netShare=WORLD_ACTIVITY_TARGET_TAX*(1-MAX_CORRUPTION_REVENUE_LOSS)-MAX_INFRASTRUCTURE_PRESSURE;
+  return Math.min(reduced,Math.floor(priorGross*netShare*WORLD_ACTIVITY_TARGET_SECONDS));
+}
+function priceFor(item, index, owned, radioCount, worldEconomyEnabled=false) {
+  const basePrice=worldEconomyEnabled?worldActivityBasePrice(item,index):item.initialPrice;
   const discounts = visits(radioCount, index);
-  const direct = item.initialPrice * RULES.priceGrowth ** owned / 3 ** discounts;
+  const direct = basePrice * RULES.priceGrowth ** owned / 3 ** discounts;
   if (Number.isFinite(direct) && direct > 0) {
     return Math.max(RULES.minimumPrice, Math.min(RULES.maxNumber, direct));
   }
-  const logPrice = Math.log(item.initialPrice) + owned * Math.log(RULES.priceGrowth)
+  const logPrice = Math.log(basePrice) + owned * Math.log(RULES.priceGrowth)
     - discounts * Math.log(3);
   return Math.max(RULES.minimumPrice, Math.min(RULES.maxNumber, Math.exp(logPrice)));
 }
@@ -625,7 +655,7 @@ export function getActivity(state, id) {
   const political=getActivityPoliticalOffer(state,id);
   const effects = Object.fromEntries(Object.entries(item.effects).map(([key, value]) =>
     [key, key === 'communism' ? political.communismOnPurchase : cap(value * multiplier)]));
-  const cost = priceFor(item, index, state.owned[id], state.owned.radio);
+  const cost = priceFor(item, index, state.owned[id], state.owned.radio,state.worldEconomyEnabled);
   const unlocked = state.communism >= item.unlock;
   return { ...item, effects, owned: state.owned[id], cost, unlocked,
     canBuy: unlocked && purchaseFunds(state) >= cost && state.owned[id] < RULES.maxOwned };
@@ -648,7 +678,7 @@ export function quotePurchase(state, id, quantity = 1) {
   if (available <= 0) return { ...result, reason: 'ownership-limit', maxReached: true };
   for (let count = 0; count < available; count += 1) {
     const cost = priceFor(entry.item, entry.index, state.owned[id] + count,
-      state.owned.radio + (id === 'radio' ? count : 0));
+      state.owned.radio + (id === 'radio' ? count : 0),state.worldEconomyEnabled);
     if (cost > purchaseFunds(state) - result.cost) break;
     result.cost += cost;
     result.quantity += 1;
@@ -711,7 +741,7 @@ function conversionSourcePrice(sourceId,count,state){
   return Math.ceil(rule.baseCost*rule.growth**(count-1));
  }
  const entry=BY_ID.get(type);
- return priceFor(entry.item,entry.index,count-1,state.owned.radio);
+ return priceFor(entry.item,entry.index,count-1,state.owned.radio,state.worldEconomyEnabled);
 }
 export function quoteActivityConversion(state,sourceId,targetId){
  if(!state.worldEconomyEnabled)return {ok:false,reason:'unavailable'};
@@ -809,7 +839,9 @@ export function clickProduce(state,{anthemPlaying=false}={}) {
   let earned, taxCollected=0;
   if(state.worldEconomyEnabled){
     const tax=gross*getTaxRate(state)/100;
-    taxCollected=addPublicMoney(state,tax*(1-corruptionTaxLeakage(state)),true);
+    const corruptionLoss=tax*corruptionTaxLeakage(state);
+    taxCollected=addPublicMoney(state,tax-corruptionLoss,true);
+    state.corruptionLoss=cap((state.corruptionLoss||0)+corruptionLoss);
     earned=addMoney(state,gross-tax)+taxCollected;
     state.totalEarned=cap(state.totalEarned+taxCollected);
   }else earned=addMoney(state,gross);
@@ -823,7 +855,7 @@ export function clickProduce(state,{anthemPlaying=false}={}) {
 function collectTaxes(state, seconds) {
   let remaining = seconds;
   let earned = 0;
-  const base = grossTaxes(state)*(1-Math.min(35,Math.floor((state.corruption||0)/25))/100);
+  const base = grossTaxes(state)*(1-Math.min(15,Math.floor((state.corruption||0)/25))/100);
   while (remaining > 0 && state.taxSteps < RULES.taxInflationStep * RULES.maxInflation) {
     const rate = inflation(state.taxSteps, RULES.taxInflationStep);
     const segment = Math.min(remaining, RULES.taxInflationStep - state.taxSteps % RULES.taxInflationStep);
@@ -877,10 +909,11 @@ export function advance(state, now = Date.now()) {
         state.publicTaxesCollected=cap(state.publicTaxesCollected+taxes);
         result.taxesEarned+=taxes;
         state.totalEarned=cap(state.totalEarned+taxes);
-        const leakage=state.publicBudget*(-Math.expm1(-corruptionReserveLossRate(state)*segment/60));
+        const leakage=cappedReserveLoss(state,finances,segment,state.publicBudget);
+        const taxLeakage=finances.corruptionTaxLossPerSecond*segment;
         state.publicBudget=Math.max(0,state.publicBudget-leakage);
-        state.corruptionLoss=cap((state.corruptionLoss||0)+leakage);
-        result.corruptionLoss=(result.corruptionLoss||0)+leakage;
+        state.corruptionLoss=cap((state.corruptionLoss||0)+leakage+taxLeakage);
+        result.corruptionLoss=(result.corruptionLoss||0)+leakage+taxLeakage;
         // A public infrastructure bill never confiscates money already distributed to citizens.
         const infrastructureCost=cap(finances.infrastructure.costPerSecond*segment);
         const publicPaid=Math.min(state.publicBudget,infrastructureCost);
@@ -1142,9 +1175,8 @@ export function getGoals(state) {
  * Its turnover is divided between taxes and retained commercial profits.
  * Post-tax profit is distributed to citizens; only public funds are spendable.
  */
-// Rebalance the old minute revenues to one quarter per minute.
-// A shop now pays each second, but each payment is deliberately small.
-export const BUSINESS_REBALANCE=0.25;
+// Restore half of the historical per-minute turnover, paid in second-long ticks.
+export const BUSINESS_REBALANCE=0.5;
 const BUSINESS_TYPES=Object.freeze({
  matches:[150,8],gum:[240,14],beer:[480,22],radio:[750,12],
  dissidence:[900,5],trading:[1050,27],soda:[1400,24],
@@ -1155,7 +1187,7 @@ const BUSINESS_TYPES=Object.freeze({
  corn:[12500,9],'virgin-lands':[16000,12],cinema:[18500,23],
  'us-imports':[5400,40],
 });
-export const TAX_POLICIES=Object.freeze({social:30,balanced:50,solidarity:70});
+export const TAX_POLICIES=Object.freeze({social:30,balanced:60,solidarity:90});
 export const TAX_POLICY_LABELS=Object.freeze({social:'Fiscalité allégée',balanced:'Fiscalité équilibrée',solidarity:'Fiscalité solidaire'});
 const validCustomTaxRate=rate=>Number.isInteger(rate)&&rate>=0&&rate<=100;
 export function getTaxRate(state){
@@ -1208,11 +1240,16 @@ export function getBusinessEconomy(state){
  const administrationEfficiency=1+Math.min(0.20,(state.bureaucracyOffices||0)*0.02)+Math.min(.30,(state.publicServicesLevel||0)*.03)+Math.min(.06,Math.max(0,(state.publicServicesLevel||0)-10)*.01);
  const housingProtection=Math.min(.05,(state.publicHousingLevel||0)*.005)+Math.min(.012,Math.max(0,(state.publicHousingLevel||0)-10)*.002);
  const crisisLoss=Math.max(.038,.10-housingProtection);
- const collected=taxes*Math.min(1,(1-leakage)*administrationEfficiency*(1-crisisLoss*Math.min(3,state.crisesPending||0))*(1-.04*Math.min(3,state.publicNeedsPending||0)));
+ const efficiency=administrationEfficiency*(1-crisisLoss*Math.min(3,state.crisesPending||0))*(1-.04*Math.min(3,state.publicNeedsPending||0));
+ const revenueBeforeCorruptionPerSecond=cap(taxes*Math.min(1,efficiency));
+ const collected=Math.max(revenueBeforeCorruptionPerSecond*(1-MAX_CORRUPTION_REVENUE_LOSS),cap(taxes*Math.min(1,(1-leakage)*efficiency)));
+ const corruptionTaxLossPerSecond=Math.max(0,revenueBeforeCorruptionPerSecond-collected);
+ const corruptionReserveLossPerSecond=cappedReserveLoss(state,{revenueBeforeCorruptionPerSecond,corruptionTaxLossPerSecond},1,cap((state.publicBudget||0)+collected));
  const businessIncome=treasury;
  const infrastructure=getInfrastructureNeeds(state,gross,owned);
  return {grossPerSecond:cap(gross),infrastructure,taxesPerSecond:cap(taxes),
- taxesCollectedPerSecond:cap(collected),businessIncomePerSecond:cap(businessIncome),
+ taxesCollectedPerSecond:cap(collected),revenueBeforeCorruptionPerSecond,corruptionTaxLossPerSecond,corruptionReserveLossPerSecond,
+ corruptionLossPerSecond:corruptionTaxLossPerSecond+corruptionReserveLossPerSecond,businessIncomePerSecond:cap(businessIncome),
  netToTreasuryPerSecond:cap(businessIncome),
  grossPerMinute:cap(gross*60),taxesPerMinute:cap(taxes*60),
  taxesCollectedPerMinute:cap(collected*60),

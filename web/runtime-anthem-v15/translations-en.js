@@ -41,7 +41,7 @@ export const EN = Object.freeze({
   "Revenus versés aux citoyens": "Income distributed to citizens",
   "Choisis la part du chiffre d’affaires et du stakhanovisme versée à la caisse publique. Taxer davantage permet de financer les achats.": "Choose the share of turnover and Stakhanovism production paid into public funds. Higher taxes help fund purchases.",
   "Les taxes financent les achats, les investissements et l’entretien. La corruption réduit progressivement les recettes fiscales et le solde de la caisse.": "Taxes fund purchases, investment and maintenance. Corruption gradually reduces tax receipts and public reserves.",
-  "Fuite de la caisse liée à la corruption": "Public reserve leakage due to corruption",
+  "Pertes liées à la corruption (max. 15 % des recettes)": "Corruption losses (max. 15% of revenue)",
   "Appuie sur « Produire ». La part imposée de chaque action alimente la caisse publique.": "Tap Produce. The taxed share of each action goes into public funds.",
   "Au-delà de 10 ₽/s de chiffre d’affaires, chaque clic produit le double de ces revenus, imposé au taux choisi.": "Above 10 ₽/s in turnover, each click generates twice that revenue, taxed at the chosen rate.",
 

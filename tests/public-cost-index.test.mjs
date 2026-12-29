@@ -5,14 +5,14 @@ import {createState,getPublicCostScale,publicProjectOffers,spendPublicBudget,get
  getCleanupCost,getStats,reduceInflation,exportState,hydrateState,setTaxPolicy} from '../web/runtime-anthem-v15/engine.js';
 import {translate} from '../web/runtime-anthem-v15/i18n.js';
 const NOW=1700000000000;
-const state=(matches=16)=>Object.assign(createState(NOW),{
+const state=(matches=8)=>Object.assign(createState(NOW),{
  worldEconomyEnabled:true,owned:{...createState(NOW).owned,matches},
  publicBudget:1e12,cash:1e12,communism:10000,corruption:10,crisesPending:1,
  crisesGenerated:3,publicNeedsPending:1,taxSteps:3000
 });
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);
 test('all ten public tariffs track turnover at least proportionally above the small-economy floor',()=>{
- const small=state(16),medium=state(160),large=state(1600);
+ const small=state(8),medium=state(80),large=state(800);
  assert.equal(getBusinessEconomy(small).grossPerSecond,10);
  assert.equal(getBusinessEconomy(medium).grossPerSecond,100);
  assert.equal(getBusinessEconomy(large).grossPerSecond,1000);
