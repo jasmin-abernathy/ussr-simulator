@@ -6,16 +6,16 @@ import {createState,hydrateState,exportState,advance,publicProjectOffers,spendPu
 const NOW=1700000000000;
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
 const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e9;s.owned.gum=7;return s;};
-test('unique civic institutions cost the original first purchase price and prevent 5% each',()=>{
+test('unique civic institutions cost the indexed first purchase price and prevent 5% each',()=>{
  const s=world(); s.corruption=2;
  const budget=s.publicBudget;
- for(const [project,cost] of [['transparency',480],['inspectorates',700]]){
+ for(const [project,cost] of [['transparency',672],['inspectorates',980]]){
   assert.equal(publicProjectOffers(s)[project].cost,cost);
   assert.equal(spendPublicBudget(s,project).ok,true);
   assert.equal(spendPublicBudget(s,project).reason,'locked');
   close(getCorruptionBreakdown(s).civicPrevention,project==='transparency'?.05:.10);
  }
- assert.equal(s.publicBudget,budget-1180);
+ assert.equal(s.publicBudget,budget-1652);
  assert.equal(s.transparencyHouses,1);
  assert.equal(s.citizensInspectorates,1);
  const b=getCorruptionBreakdown(s);

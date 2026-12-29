@@ -1,13 +1,13 @@
-const APP_VERSION='2026-12-29-corruption-cap-1';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-corruption-cap-1';
+const APP_VERSION='2026-12-29-economy-balance-2';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-economy-balance-2';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityPoliticalOffer, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, setCustomTaxRate, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrises, resolveDiplomaticCrisis, purchaseFunds,
-} from './engine.js?v=2026-12-29-corruption-cap-1';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-29-corruption-cap-1';
+} from './engine.js?v=2026-12-29-economy-balance-2';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-29-economy-balance-2';
 import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-native-updates-1';
 import { getNativeUpdater, runNativeUpdate } from './native-updater.js?v=2026-12-29-native-updates-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';

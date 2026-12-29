@@ -481,6 +481,7 @@ export const PUBLIC_PROGRAM_CAPS=Object.freeze({
  * international solidarity remains a voluntary diplomatic investment.
  * The figures are computed from gross activity to avoid feedback loops.
  */
+export const MAX_INFRASTRUCTURE_PRESSURE=.45;
 export function getInfrastructureNeeds(state,grossPerSecond,owned){
  if(!state.worldEconomyEnabled||grossPerSecond<=0||owned<=0)
    return {active:false,required:{services:0,transport:0,housing:0},missing:{services:0,transport:0,housing:0},costPerSecond:0,pressure:0};
@@ -495,7 +496,7 @@ export function getInfrastructureNeeds(state,grossPerSecond,owned){
   transport:Math.max(0,required.transport-(state.publicTransportLevel||0)),
   housing:Math.max(0,required.housing-(state.publicHousingLevel||0))
  };
- const pressure=Math.min(.45,missing.services*.12+missing.transport*.10+missing.housing*.10);
+ const pressure=Math.min(MAX_INFRASTRUCTURE_PRESSURE,missing.services*.12+missing.transport*.10+missing.housing*.10);
  return {active:stage>0,required,missing,pressure,costPerSecond:cap(grossPerSecond*pressure)};
 }
 export function getPublicProgramCaps(state){
@@ -618,13 +619,29 @@ export function getStats(state, now = Date.now()) {
   };
 }
 
-function priceFor(item, index, owned, radioCount) {
+// World economy prices are funded by tax receipts, not by the full turnover.
+export const WORLD_ACTIVITY_PRICE_FACTOR=.5;
+export const WORLD_ACTIVITY_TARGET_SECONDS=3600;
+const WORLD_ACTIVITY_TARGET_TAX=.9;
+function worldActivityBasePrice(item,index){
+  const reduced=item.initialPrice*WORLD_ACTIVITY_PRICE_FACTOR;
+  if(index===0)return reduced;
+  // A first purchase of the next tier should be financeable with the proceeds
+  // of a single established business from an earlier tier, at 90% taxation,
+  // even with maximum infrastructure pressure and corruption losses (before
+  // additional crises). Prices never depend on the player's chosen rate.
+  const priorGross=Math.max(...ACTIVITIES.slice(0,index).map(a=>BUSINESS_TYPES[a.id][0]*BUSINESS_REBALANCE/60));
+  const netShare=WORLD_ACTIVITY_TARGET_TAX*(1-MAX_CORRUPTION_REVENUE_LOSS)-MAX_INFRASTRUCTURE_PRESSURE;
+  return Math.min(reduced,Math.floor(priorGross*netShare*WORLD_ACTIVITY_TARGET_SECONDS));
+}
+function priceFor(item, index, owned, radioCount, worldEconomyEnabled=false) {
+  const basePrice=worldEconomyEnabled?worldActivityBasePrice(item,index):item.initialPrice;
   const discounts = visits(radioCount, index);
-  const direct = item.initialPrice * RULES.priceGrowth ** owned / 3 ** discounts;
+  const direct = basePrice * RULES.priceGrowth ** owned / 3 ** discounts;
   if (Number.isFinite(direct) && direct > 0) {
     return Math.max(RULES.minimumPrice, Math.min(RULES.maxNumber, direct));
   }
-  const logPrice = Math.log(item.initialPrice) + owned * Math.log(RULES.priceGrowth)
+  const logPrice = Math.log(basePrice) + owned * Math.log(RULES.priceGrowth)
     - discounts * Math.log(3);
   return Math.max(RULES.minimumPrice, Math.min(RULES.maxNumber, Math.exp(logPrice)));
 }
@@ -638,7 +655,7 @@ export function getActivity(state, id) {
   const political=getActivityPoliticalOffer(state,id);
   const effects = Object.fromEntries(Object.entries(item.effects).map(([key, value]) =>
     [key, key === 'communism' ? political.communismOnPurchase : cap(value * multiplier)]));
-  const cost = priceFor(item, index, state.owned[id], state.owned.radio);
+  const cost = priceFor(item, index, state.owned[id], state.owned.radio,state.worldEconomyEnabled);
   const unlocked = state.communism >= item.unlock;
   return { ...item, effects, owned: state.owned[id], cost, unlocked,
     canBuy: unlocked && purchaseFunds(state) >= cost && state.owned[id] < RULES.maxOwned };
@@ -661,7 +678,7 @@ export function quotePurchase(state, id, quantity = 1) {
   if (available <= 0) return { ...result, reason: 'ownership-limit', maxReached: true };
   for (let count = 0; count < available; count += 1) {
     const cost = priceFor(entry.item, entry.index, state.owned[id] + count,
-      state.owned.radio + (id === 'radio' ? count : 0));
+      state.owned.radio + (id === 'radio' ? count : 0),state.worldEconomyEnabled);
     if (cost > purchaseFunds(state) - result.cost) break;
     result.cost += cost;
     result.quantity += 1;
@@ -724,7 +741,7 @@ function conversionSourcePrice(sourceId,count,state){
   return Math.ceil(rule.baseCost*rule.growth**(count-1));
  }
  const entry=BY_ID.get(type);
- return priceFor(entry.item,entry.index,count-1,state.owned.radio);
+ return priceFor(entry.item,entry.index,count-1,state.owned.radio,state.worldEconomyEnabled);
 }
 export function quoteActivityConversion(state,sourceId,targetId){
  if(!state.worldEconomyEnabled)return {ok:false,reason:'unavailable'};
@@ -1158,9 +1175,8 @@ export function getGoals(state) {
  * Its turnover is divided between taxes and retained commercial profits.
  * Post-tax profit is distributed to citizens; only public funds are spendable.
  */
-// Rebalance the old minute revenues to one quarter per minute.
-// A shop now pays each second, but each payment is deliberately small.
-export const BUSINESS_REBALANCE=0.25;
+// Restore half of the historical per-minute turnover, paid in second-long ticks.
+export const BUSINESS_REBALANCE=0.5;
 const BUSINESS_TYPES=Object.freeze({
  matches:[150,8],gum:[240,14],beer:[480,22],radio:[750,12],
  dissidence:[900,5],trading:[1050,27],soda:[1400,24],
