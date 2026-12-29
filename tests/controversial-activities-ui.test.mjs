@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createState,buyActivity,getCommunismPerMinute,exportState,hydrateState,MIXED_ACTIVITY_POLITICS,getActivityPoliticalOffer} from '../web/runtime-anthem-v15/engine.js';
 const NOW=1700000000000;
-const start=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=500;s.cash=1000000000;return s;};
+const start=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=500;s.publicBudget=1000000000;return s;};
 test('black market provides positive communism, but also explicit corruption',()=>{
  const s=start();const before=s.communism;
  assert.equal(buyActivity(s,'black-market').ok,true);

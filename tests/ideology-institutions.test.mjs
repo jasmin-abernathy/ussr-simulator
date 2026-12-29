@@ -45,9 +45,9 @@ test('unique diplomatic institutions prevent 10% of recurring political corrupti
 test('establishment limits, unlocks and cash rejection keep game state unchanged',()=>{
  const s=ready();s.communism=20;
  assert.equal(buyIdeologyInstitution(s,'mobilization').reason,'locked');
- s.communism=500;s.cash=0;
+ s.communism=500;s.publicBudget=0;
  assert.equal(buyIdeologyInstitution(s,'institute').reason,'funds');
- s.cash=1e99;
+ s.publicBudget=1e99;
  for(let i=0;i<12;i++)assert.equal(buyIdeologyInstitution(s,'mobilization').ok,true,i);
  assert.equal(buyIdeologyInstitution(s,'mobilization').reason,'limit');
  for(let i=0;i<8;i++)assert.equal(buyIdeologyInstitution(s,'institute').ok,true,i);

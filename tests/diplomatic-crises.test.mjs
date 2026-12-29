@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createState, hydrateState, exportState, advance, corruptionGrossPerMinute, spendPublicBudget,
-  advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
+  advanceDiplomacy, getDiplomaticCrisis, getDiplomaticCrises, resolveDiplomaticCrisis,
 } from '../web/runtime-anthem-v15/engine.js';
 import { chooseCountry, cooperate, getCooperation, COUNTRIES, createWorld, getWorldStats, USA_COUNTRY_ID } from '../web/runtime-anthem-v15/world.js';
 import { translate } from '../web/runtime-anthem-v15/i18n.js';
@@ -31,7 +31,7 @@ test('a saved deadline starts with the first alliance and an overdue crisis open
   assert.equal(reopened.corruption, 0);
   assert.equal(advanceDiplomacy(reopened, 1, false, reopened.lastUpdate, firstRoll), true);
   assert.equal(getDiplomaticCrisis(reopened).id, 'local-revolt');
-  assert.equal(reopened.diplomacy.nextAt, 0);
+  assert.equal(reopened.diplomacy.nextAt, reopened.lastUpdate + 20 * minute);
   assert.equal(advanceDiplomacy(reopened, 1, false, reopened.lastUpdate, firstRoll), false);
 });
 
@@ -57,7 +57,7 @@ test('all levels are required and resolving a saved crisis stops its corruption 
   assert.equal(reopened.owned.dissidence, 1);
   assert.equal(reopened.publicServicesLevel, 1);
   assert.equal(corruptionGrossPerMinute(reopened), 0);
-  assert.equal(reopened.diplomacy.nextAt, reopened.lastUpdate + 20 * minute);
+  assert.equal(reopened.diplomacy.nextAt, due + 20 * minute);
 
   const next = hydrateState(exportState(reopened, reopened.lastUpdate), reopened.diplomacy.nextAt);
   assert.equal(next.diplomacy.lastId, 'local-revolt');
@@ -66,7 +66,7 @@ test('all levels are required and resolving a saved crisis stops its corruption 
 });
 
 test('an existing campaign keeps its appointment and switches to the worldwide pool at 195 countries', () => {
-  const state = Object.assign(fresh(), { cash: 100_000_000, communism: 100_000 });
+  const state = Object.assign(fresh(), { publicBudget: 100_000_000, communism: 100_000 });
   const world = createWorld();
   chooseCountry(world, '0');
   world.partners = COUNTRIES.filter(country => country.id !== world.origin && country.id !== USA_COUNTRY_ID).map(country => country.id);
@@ -74,7 +74,7 @@ test('an existing campaign keeps its appointment and switches to the worldwide p
   advanceDiplomacy(state, world.partners.length, false, now, firstRoll);
   const due = state.diplomacy.nextAt;
   state.communism = getCooperation(world,state,USA_COUNTRY_ID).threshold;
-  state.cash = getCooperation(world,state,USA_COUNTRY_ID).cost;
+  state.publicBudget = getCooperation(world,state,USA_COUNTRY_ID).cost;
   assert.equal(cooperate(world, state, USA_COUNTRY_ID).ok, true);
   const complete = getWorldStats(world).totalJoined === COUNTRIES.length;
   assert.equal(complete, true);
@@ -136,4 +136,24 @@ test('all four civic crises resolve with one of each required institution, witho
     assert.equal(state.transparencyHouses,1);
     if(id!=='conflicting-news')assert.equal(state.citizensInspectorates,1);
   }
+});
+
+test('multiple partner countries independently receive and resolve crises, surviving reload',()=>{
+ const state=fresh(),partners=['4','8','15','22'];
+ advanceDiplomacy(state,partners,false,now,firstRoll);
+ for(let i=0;i<3;i++)assert.equal(advanceDiplomacy(state,partners,false,state.diplomacy.nextAt,firstRoll),true);
+ assert.equal(advanceDiplomacy(state,partners,false,state.diplomacy.nextAt,firstRoll),false);
+ const active=getDiplomaticCrises(state);
+ assert.deepEqual(active.map(c=>c.countryId),['4','8','15']);
+ assert.equal(new Set(active.map(c=>c.key)).size,3);
+ const restored=hydrateState(exportState(state,now),now);
+ assert.deepEqual(getDiplomaticCrises(restored).map(c=>c.key),active.map(c=>c.key));
+ assert.ok(Math.abs(corruptionGrossPerMinute(restored)-active.reduce((a,c)=>a+c.corruptionPerMinute,0))<1e-10);
+ const chosen=getDiplomaticCrises(restored)[1];
+ for(const requirement of chosen.requirements){
+  if(Object.hasOwn(restored,requirement.item))restored[requirement.item]=requirement.level;
+  else restored.owned[requirement.item]=requirement.level;
+ }
+ assert.equal(resolveDiplomaticCrisis(restored,now,firstRoll,chosen.key),true);
+ assert.deepEqual(getDiplomaticCrises(restored).map(c=>c.countryId),['4','15']);
 });

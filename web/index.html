@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="alternate" hreflang="fr" href="./?lang=fr">
   <link rel="alternate" hreflang="en" href="./?lang=en">
-  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-27-world-balance-1">
+  <link rel="stylesheet" href="./runtime-anthem-v15/styles.css?v=2026-12-29-public-funding-1">
   <script>
     if (new URLSearchParams(location.search).get('page') === 'telechargement') {
       document.documentElement.setAttribute('data-download-guide', '');
@@ -19,12 +19,12 @@
   </script>
   <script type="module">
     if (document.documentElement.hasAttribute('data-download-guide')) {
-      const { initializeLanguage, t } = await import('./runtime-anthem-v15/i18n.js?v=2026-12-27-world-balance-1');
+      const { initializeLanguage, t } = await import('./runtime-anthem-v15/i18n.js?v=2026-12-29-public-funding-1');
       const language = await initializeLanguage();
       document.title = `${t('Télécharger le jeu sur Android')} · Communist World Simulator`;
       document.querySelector('[data-back-to-game]').href = `./?lang=${language}`;
     } else {
-      await import('./runtime-anthem-v15/app.js?v=2026-12-28-plan-reward-5');
+      await import('./runtime-anthem-v15/app.js?v=2026-12-29-public-funding-1');
     }
   </script>
 <script>
@@ -107,6 +107,12 @@
     </div>
   </header>
 
+  <aside id="update-notice" class="public-budget-panel" role="status" aria-label="Notification de mise à jour" hidden>
+    <strong id="update-notice-title">Nouvelle version disponible</strong>
+    <p id="update-notice-message"></p>
+    <div><a id="update-notice-action" class="primary-button" target="_blank" rel="noopener noreferrer">Afficher les nouveautés</a>
+    <button id="update-notice-dismiss" type="button" class="secondary-button">Fermer la notification</button></div>
+  </aside>
   <div class="top-download web-only">
     <a class="primary-button" href="./?page=telechargement">Télécharger l’APK Android</a>
   </div>
@@ -119,11 +125,11 @@
         <p class="intro-description">Une activité après l’autre,<br>construis ton avenir.</p>
       </div>
       <section class="home-summary" aria-label="État de ton économie">
-        <div><span>Balance</span><strong><span id="home-balance">0</span> ₽</strong></div>
+        <div><span>Caisse publique</span><strong><span id="home-balance">0</span> ₽</strong></div>
         <div><span>Communisme</span><strong class="red" id="home-communism">0</strong><small class="passive-communism-rate" id="home-communism-per-minute">+0 / min</small></div>
-        <div><span>Production</span><strong class="teal"><span id="home-production">10</span> ₽ / clic</strong></div>
+        <div><span>Production · part de l’État</span><strong class="teal"><span id="home-production">3</span> ₽ / clic</strong></div>
         <div><span>Taxes collectées</span><strong class="green"><span id="home-taxes">0</span> ₽ / seconde</strong></div>
-        <div><span>Recettes des activités</span><strong class="teal"><span id="home-commerce">0</span> ₽ / seconde</strong></div><div><span>Corruption</span><strong class="red" id="home-corruption">0 point</strong><small class="confidence-inline" id="home-confidence">100 % de confiance</small></div>
+        <div><span>Revenus versés aux citoyens</span><strong class="teal"><span id="home-commerce">0</span> ₽ / seconde</strong></div><div><span>Corruption</span><strong class="red" id="home-corruption">0 point</strong><small class="confidence-inline" id="home-confidence">100 % de confiance</small></div>
       </section>
       <details class="corruption-details" id="home-corruption-details">
         <summary><span>Origine de la corruption</span> <strong id="home-corruption-rate">+0 / min</strong></summary>
@@ -159,13 +165,13 @@
           <span class="scene-caption" aria-hidden="true">CHAQUE GESTE COMPTE.</span>
         </div>
         <div class="production-action">
-          <div class="production-label"><span>Stakhanovisme</span><span class="production-rewards"><span class="mono" id="produce-gain">+10 ₽</span><small class="production-ideology-cost">−0,05 communisme / clic</small></span></div>
+          <div class="production-label"><span>Stakhanovisme</span><span class="production-rewards"><span class="mono" id="produce-gain">+3 ₽</span><small class="production-ideology-cost">−0,05 communisme / clic</small></span></div>
           <button id="produce-button" class="produce-button" type="button">
             <svg aria-hidden="true"><use href="./assets/symbols.svg#industry"></use></svg>
             <span>Pousser la production</span>
             <span class="button-press-mark" aria-hidden="true">+</span>
           </button>
-          <p class="action-hint">Le camarade Stakhanov approuverait : chaque clic fait avancer la production !<br>Au-delà de 10 ₽/s de revenus automatiques, chaque clic rapporte le double de ces revenus. Les entreprises continuent de produire sans toi.</p>
+          <p class="action-hint">Le camarade Stakhanov approuverait : chaque clic fait avancer la production !<br>Au-delà de 10 ₽/s de chiffre d’affaires, chaque clic produit le double de ces revenus, imposé au taux choisi.</p>
         </div>
       </div>
       <p class="quiet-note"><svg aria-hidden="true"><use href="./assets/symbols.svg#leaf"></use></svg>À ton rythme. Sans publicité.</p>
@@ -174,11 +180,11 @@
     <section class="activity-column" id="production-panel" aria-labelledby="activities-title">
       <section class="economy-strip" aria-label="État de ton économie">
         <div class="balance-block">
-          <span class="stat-label">Trésorerie</span>
+          <span class="stat-label">Caisse publique</span>
           <span class="balance-number"><span id="balance">0</span><span class="currency">₽</span></span>
         </div>
         <div class="economy-details">
-          <div class="mini-stat"><span class="stat-label"><svg aria-hidden="true"><use href="./assets/symbols.svg#hand"></use></svg>Par action</span><span class="stat-value"><span id="production-rate">10</span><span class="stat-unit"> ₽</span></span></div>
+          <div class="mini-stat"><span class="stat-label"><svg aria-hidden="true"><use href="./assets/symbols.svg#hand"></use></svg>Par action</span><span class="stat-value"><span id="production-rate">3</span><span class="stat-unit"> ₽</span></span></div>
           <div class="mini-stat"><span class="stat-label"><svg aria-hidden="true"><use href="./assets/symbols.svg#clock"></use></svg>Par seconde</span><span class="stat-value"><span id="tax-rate">0</span><span class="stat-unit"> ₽</span></span></div>
           <div class="mini-stat"><span class="stat-label">Corruption</span><span class="stat-value" id="corruption-value">0</span></div><div class="mini-stat communism-stat"><span class="stat-label"><svg aria-hidden="true"><use href="./assets/symbols.svg#star"></use></svg>Communisme</span><span class="stat-value" id="communism">0</span><small class="passive-communism-rate" id="communism-per-minute">+0 / min</small></div>
         </div>
@@ -268,7 +274,7 @@
         <div><p class="eyebrow">GÉRER LE BIEN COMMUN</p><h2 id="public-screen-title">Finances publiques</h2></div>
         <span class="count-label">Budget collectif</span>
       </div>
-      <p class="section-description">Les activités produisent des recettes après impôt pour la trésorerie et des taxes pour la caisse publique. Ici, choisis tes priorités : services collectifs, équipements, prévention et contrôle des comptes.</p>
+      <p class="section-description">Tous les achats d’entreprises et les investissements sont financés par la caisse publique. Les bénéfices après impôt sont versés aux citoyens.</p>
       <section id="attention-public" class="sector-alerts" aria-label="Mesures à prendre" hidden></section>
       <section class="finance-panel" aria-labelledby="finance-title">
         <div class="finance-panel-heading">
@@ -279,24 +285,31 @@
           <div class="finance-timer"><span>Versement chaque seconde</span><strong id="finance-countdown">1 s</strong></div>
         </div>
         <div class="finance-net-hero">
-          <span>Recettes des entreprises après impôt · par seconde</span>
+          <span>Recettes fiscales · par seconde</span>
           <strong id="finance-net">0 ₽</strong>
         </div>
         <div class="finance-breakdown" aria-label="Détail des revenus">
           <div><span>Activité totale</span><strong id="finance-gross">0 ₽</strong></div>
           <div><span>Taxes → caisse publique</span><strong id="finance-taxes">0 ₽</strong></div>
-          <div><span>Recettes des activités → trésorerie</span><strong id="finance-business-income">0 ₽</strong></div>
+          <div><span>Revenus versés aux citoyens</span><strong id="finance-business-income">0 ₽</strong></div>
         </div>
+        <div class="finance-breakdown" aria-label="Redistribution aux citoyens"><div><span>Citoyens (population simulée)</span><strong id="citizen-count">0</strong></div><div><span>Revenus cumulés versés aux citoyens</span><strong id="citizen-income">0 ₽</strong></div></div>
         <div class="finance-policy">
           <div class="finance-policy-heading">
             <h4>Choisis ta fiscalité</h4>
-            <p>Choisis la part du chiffre d’affaires versée à la caisse publique. Le reste revient aux entreprises.</p>
+            <p>Choisis la part du chiffre d’affaires et du stakhanovisme versée à la caisse publique. Taxer davantage permet de financer les achats.</p>
           </div>
           <div class="policy-buttons" role="group" aria-label="Politique fiscale">
-            <button type="button" data-tax-policy="social" aria-pressed="false"><span class="policy-name">Allégée</span><small>Moins de prélèvements</small><strong data-policy-preview="social">10 %</strong><small data-policy-estimate="social">≈ 0 ₽/s pour la caisse</small></button>
-            <button type="button" data-tax-policy="balanced" aria-pressed="true" class="is-active"><span class="policy-name">Équilibrée</span><small>Un compromis durable</small><strong data-policy-preview="balanced">30 %</strong><small data-policy-estimate="balanced">≈ 0 ₽/s pour la caisse</small></button>
-            <button type="button" data-tax-policy="solidarity" aria-pressed="false"><span class="policy-name">Solidaire</span><small>Plus de moyens publics</small><strong data-policy-preview="solidarity">50 %</strong><small data-policy-estimate="solidarity">≈ 0 ₽/s pour la caisse</small></button>
+            <button type="button" data-tax-policy="social" aria-pressed="true" class="is-active"><span class="policy-name">Allégée</span><small>Moins de prélèvements</small><strong data-policy-preview="social">30 %</strong><small data-policy-estimate="social">≈ 0 ₽/s pour la caisse</small></button>
+            <button type="button" data-tax-policy="balanced" aria-pressed="false"><span class="policy-name">Équilibrée</span><small>Un compromis durable</small><strong data-policy-preview="balanced">50 %</strong><small data-policy-estimate="balanced">≈ 0 ₽/s pour la caisse</small></button>
+            <button type="button" data-tax-policy="solidarity" aria-pressed="false"><span class="policy-name">Solidaire</span><small>Plus de moyens publics</small><strong data-policy-preview="solidarity">70 %</strong><small data-policy-estimate="solidarity">≈ 0 ₽/s pour la caisse</small></button>
           </div>
+          <form id="custom-tax-form" class="custom-tax-form">
+            <label for="custom-tax-rate">Taux personnalisé (0 à 100 %)</label>
+            <div class="custom-tax-controls"><input id="custom-tax-rate" name="rate" type="number" inputmode="numeric" min="0" max="100" step="1" required value="30"><span aria-hidden="true">%</span><button type="submit" id="custom-tax-apply">Appliquer</button></div>
+            <p class="custom-tax-status"><span>Taux actuellement appliqué</span> : <strong id="active-tax-rate">30 %</strong></p>
+            <p id="custom-tax-error" role="alert" hidden>Entre un nombre entier entre 0 et 100.</p>
+          </form>
           <p class="finance-tip" id="finance-tip">Le taux choisi s’applique à toutes les entreprises. Les recettes publiques sont versées chaque seconde.</p>
         </div>
       </section>
@@ -305,8 +318,9 @@
           <div><p class="eyebrow">BUDGET COLLECTIF</p><h3 id="public-title">Caisse publique</h3></div>
           <strong id="public-budget">0 ₽</strong>
         </div>
-        <p class="public-budget-info">Les taxes financent les investissements et l’entretien des équipements. En cas de manque, les frais peuvent finir par peser sur la trésorerie des entreprises.</p>
+        <p class="public-budget-info">Les taxes financent les achats, les investissements et l’entretien. La corruption réduit progressivement les recettes fiscales et le solde de la caisse.</p>
         <div class="public-budget-stats"><span id="public-budget-rate">+0 ₽ / s</span><small>Taxes cumulées : <strong id="public-collected">0 ₽</strong></small></div>
+        <p><span>Fuite de la caisse liée à la corruption</span> : <strong id="public-corruption-loss">0 ₽</strong> / s</p>
         <p class="public-crisis-status" id="public-crises">Situation stable dans les services collectifs.</p>
         <p class="public-infrastructure-status" id="public-infrastructure-status" role="status" hidden></p>
         <p class="public-integrity-status" id="public-integrity-status" aria-live="polite">🛡️ Protection durable : à développer.</p>
@@ -334,14 +348,9 @@
         <strong id="world-stage-title">Vague 1 sur 7 · 30 pays</strong>
         <p id="world-stage-description">Commence par les voisins géographiques du pays choisi. Chaque vague terminée débloque la suivante.</p>
       </section>
-      <section class="diplomatic-crisis" id="diplomatic-crisis" aria-labelledby="diplomatic-crisis-title" hidden>
-        <p class="diplomatic-crisis-type">Crise diplomatique</p>
-        <h3 id="diplomatic-crisis-title"></h3>
-        <p id="diplomatic-crisis-description"></p>
-        <p class="diplomatic-crisis-pressure"><span>Corruption brute par minute</span> <strong id="diplomatic-crisis-pressure"></strong></p>
-        <h4>Niveaux requis</h4>
-        <ul id="diplomatic-crisis-requirements" class="diplomatic-crisis-requirements"></ul>
-        <button id="diplomatic-crisis-resolve" class="primary-button" type="button" disabled>Résoudre la crise</button>
+      <section id="diplomatic-crisis" aria-labelledby="diplomatic-crisis-title" hidden>
+        <h3 id="diplomatic-crisis-title">Crises diplomatiques en cours</h3>
+        <div id="diplomatic-crisis-list"></div>
       </section>
       <p id="milestone-message" class="world-milestone" role="status">Une autre économie est possible. Construis les premiers liens !</p>
       <div class="world-toolbar"><label for="world-ownership-filter">Statut</label><select id="world-ownership-filter"><option value="all">Tous les pays</option><option value="owned">Pays partenaires</option><option value="unowned">Sans coopération</option></select><label for="world-filter">Région</label><select id="world-filter"><option value="all">Toutes</option><option>Europe</option><option>Amérique du Nord</option><option>Amérique du Sud</option><option>Afrique</option><option>Europe et Asie</option><option>Asie</option><option>Océanie</option></select></div>
@@ -417,7 +426,7 @@
     <div class="dialog-heading"><p class="eyebrow">BIENVENUE, CAMARADE</p><button class="icon-button dialog-close" type="button" data-close-dialog aria-label="Fermer l’aide"><svg aria-hidden="true"><use href="./assets/symbols.svg#close"></use></svg></button></div>
     <h2 id="help-title">Les grandes choses<br>commencent petit.</h2>
     <ol class="help-steps">
-      <li><strong>Produis tes premiers roubles.</strong><p>Appuie sur « Produire ». Chaque action alimente ta trésorerie.</p></li>
+      <li><strong>Produis tes premiers roubles.</strong><p>Appuie sur « Produire ». La part imposée de chaque action alimente la caisse publique.</p></li>
       <li><strong>Investis dans des activités.</strong><p>Elles améliorent ta production, tes recettes automatiques et ton indice de communisme. Cet indice débloque la suite.</p></li>
       <li><strong>Prépare ton grand chantier.</strong><p>Il faut 10 000 points de communisme pour lancer chaque plan quinquennal. Une fois lancé, il avance même si tu fermes le jeu ou si ton score baisse. Récupère sa récompense à la fin.</p></li>
     </ol>

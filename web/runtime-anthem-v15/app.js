@@ -1,13 +1,14 @@
-const APP_VERSION='2026-12-28-plan-reward-5';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-27-world-balance-1';
+const APP_VERSION='2026-12-29-public-funding-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-public-funding-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
   clickProduce, buyActivity, quoteActivityConversion, convertActivity, CONVERSION_TARGETS, getActivityPoliticalOffer, COOPERATIVE_CORRUPTION_PREVENTION, COOPERATIVE_PREVENTION_MAX, getPropagandaOffer, buyPropagandaAgency, getIdeologyInstitutionOffer, buyIdeologyInstitution, advance, startPlan, claimPlan, publicProjectOffers, spendPublicBudget,
-  reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
-  advanceDiplomacy, getDiplomaticCrisis, resolveDiplomaticCrisis,
-} from './engine.js?v=2026-12-28-plan-reward-5';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-28-plan-reward-5';
+  reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, setCustomTaxRate, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
+  advanceDiplomacy, getDiplomaticCrises, resolveDiplomaticCrisis, corruptionReserveLossRate, purchaseFunds,
+} from './engine.js?v=2026-12-29-public-funding-1';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-29-public-funding-1';
+import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-public-funding-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -73,7 +74,7 @@ try { rawSave = localStorage.getItem(SAVE_KEY); } catch { storageFailure(); }
 let state = rawSave ? hydrateState(rawSave) : createState();
 let world = createWorld();
 try { const stored=localStorage.getItem(WORLD_KEY);if(stored)world=hydrateWorld(JSON.parse(stored)); } catch { storageFailure(); }
-state.importsOwned=world.usImports;state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);state.bilateralAgreements=world.bilateral.length;state.worldEconomyEnabled=true;
+state.importsOwned=world.usImports;state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);state.bilateralAgreements=world.bilateral.length;if(!state.worldEconomyEnabled){state.publicBudget=Math.min(RULES.maxNumber,state.publicBudget+state.cash);state.cash=0;}state.worldEconomyEnabled=true;
 
 function notify(message) {
   const toast = $('toast');
@@ -299,7 +300,7 @@ function unifyInvestmentCard(card,id) {
   const financial=[
     ['CA / s',id==='import'?'import-gross':id+'-gross-zero','activity-metric-gross'],
     ['Taxe',id==='import'?'import-tax':id+'-tax-zero','activity-metric-tax'],
-    ['Trésorerie / s',id==='import'?'import-net':id+'-net-zero','activity-metric-net'],
+    ['Citoyens / s',id==='import'?'import-net':id+'-net-zero','activity-metric-net'],
   ];
   const additional={
     import:[],
@@ -475,7 +476,7 @@ function renderActivities() {
       refs.effects.replaceChildren(
         metric('CA / s',money(rate?.grossPerSecond??0),'activity-metric-gross'),
         metric('Taxe',`${rate?.taxRate??0} %`,'activity-metric-tax'),
-        metric('Trésorerie / s',money(rate?.treasuryPerSecond??0),'activity-metric-net'),
+        metric('Citoyens / s',money(rate?.treasuryPerSecond??0),'activity-metric-net'),
       );
       const political=getActivityPoliticalOffer(state,item.id);
       if(political.communismOnPurchase||political.communismPerMinute){
@@ -677,7 +678,7 @@ function renderAttention(stats) {
   });
   renderSectorAlerts('public', publicAlerts);
 
-  updateSectorBadge('world', Boolean(state.diplomacy?.activeId));
+  updateSectorBadge('world', getDiplomaticCrises(state).length>0);
   renderSectorAlerts('plan', stats.plan.status === 'ready' ? [{
     id: 'plan-reward', title: 'Récompense du plan à recevoir', summary: 'Encaisse la récompense du plan terminé.',
     measures: [{ screen: 'plan', target: 'plan-button', label: 'Aller à la récompense',
@@ -737,12 +738,14 @@ function render() {
     t(`Écouter L’Internationale · +${format(anthemReward)} points de communisme à la fin`));
   $('produce-button').disabled = !canWrite;
   for (const id of ['import-save', 'reset-open', 'reset-confirm']) { if ($(id)) $(id).disabled = !canWrite; }
-  setText($('balance'), format(stats.cash));
-  setText($('home-balance'),format(stats.cash));
+  setText($('balance'), format(stats.publicBudget));
+  setText($('home-balance'),format(stats.publicBudget));
   setText($('home-communism'),format(stats.communism));
-  setText($('home-production'),format(stats.productionPerClick));
+  setText($('home-production'),format(stats.publicPerClick));
   setText($('home-taxes'),format(stats.business.taxesCollectedPerSecond));
   setText($('home-commerce'),format(stats.business.businessIncomePerSecond));
+  setText($('citizen-count'),integer.format(getCitizenCount(world)));
+  setText($('citizen-income'),money(stats.cash));
   setText($('home-corruption'),`${format(stats.corruption)} points`);
   renderCorruptionSources(stats.corruptionBreakdown);
   const worldTrust=getConfidence(state);
@@ -814,21 +817,23 @@ function render() {
     setInvestmentPurchase($('bilateral-buy'),!agreement?'Aucun pays disponible':agreement.signed?'Accord déjà conclu':
       state.communism<100?'Verrouillé':'Signer',agreement?.cost??null);
   }
-  setText($('production-rate'), format(stats.productionPerClick));
-  setText($('tax-rate'), format(stats.business.netToTreasuryPerSecond));
+  setText($('production-rate'), format(stats.publicPerClick));
+  setText($('tax-rate'), format(stats.business.taxesCollectedPerSecond));
   setText($('communism'), format(stats.communism));
   setText($('communism-per-minute'), `+${format(stats.communismPerMinute)} / min`);
   setText($('home-communism-per-minute'), `+${format(stats.communismPerMinute)} / min`);
   setText($('owned-count'), integer.format(stats.totalOwned));
   setText($('owned-label'), stats.totalOwned > 1 ? ' activités' : ' activité');
-  setText($('produce-gain'), `+${money(stats.productionPerClick)} / clic`);
+  setText($('produce-gain'), `+${money(stats.publicPerClick)} / clic`);
   setText($('finance-gross'),money(stats.business.grossPerSecond));
   setText($('finance-taxes'),money(stats.business.taxesCollectedPerSecond));
   setText($('finance-business-income'),money(stats.business.businessIncomePerSecond));
-  setText($('finance-net'),money(stats.business.netToTreasuryPerSecond));
+  setText($('finance-net'),money(stats.business.taxesCollectedPerSecond));
   setText($('finance-countdown'),duration(stats.business.secondsUntilPayout*1000));
   setText($('public-budget'),money(stats.publicBudget));
-  const publicNetRate=stats.business.taxesCollectedPerSecond-stats.business.infrastructure.costPerSecond;
+  const reserveLoss=stats.publicBudget*corruptionReserveLossRate(state)/60;
+  const publicNetRate=stats.business.taxesCollectedPerSecond-stats.business.infrastructure.costPerSecond-reserveLoss;
+  setText($('public-corruption-loss'),money(reserveLoss));
   setText($('public-budget-rate'),`${publicNetRate>=0?'+':'−'}${money(Math.abs(publicNetRate))} / s · solde public`);
   setText($('public-collected'),money(stats.publicTaxesCollected));
   setText($('public-cost-index'),`Tarifs publics indexés sur le chiffre d’affaires : ×${format(stats.publicCostScale)} (base : 10 ₽/s).`);
@@ -840,7 +845,7 @@ function render() {
     if(missingInfrastructure){
       const taxes=stats.business.taxesCollectedPerSecond;
       const shortage=Math.max(0,infrastructure.costPerSecond-taxes);
-      setText(infrastructureStatus,`⚠ Équipements insuffisants : entretien d’urgence −${money(infrastructure.costPerSecond)}/s sur la caisse publique. ${shortage>0?`Risque de perte de trésorerie : −${money(shortage)}/s après épuisement de la caisse.`:'Les recettes fiscales couvrent encore les frais, mais les moyens disponibles pour investir diminuent.'}`);
+      setText(infrastructureStatus,`⚠ Équipements insuffisants : entretien d’urgence −${money(infrastructure.costPerSecond)}/s sur la caisse publique. ${shortage>0?`Déficit public : ${money(shortage)}/s après épuisement de la caisse.`:'Les recettes fiscales couvrent encore les frais, mais les moyens disponibles pour investir diminuent.'}`);
     }
   }
   setText($('public-crises'),stats.crisesPending?
@@ -885,8 +890,19 @@ function render() {
     button.classList.toggle('is-active',active);
     button.setAttribute('aria-pressed',String(active));button.disabled=!canWrite;
   }
+  const taxInput=$('custom-tax-rate');
+  const taxApply=$('custom-tax-apply');
+  if(taxInput){
+    if(taxInput.dataset.applied!==String(stats.business.taxRate)){
+      taxInput.value=String(stats.business.taxRate);
+      taxInput.dataset.applied=String(stats.business.taxRate);
+    }
+    taxInput.disabled=!canWrite;
+  }
+  if(taxApply)taxApply.disabled=!canWrite;
+  setText($('active-tax-rate'),`${stats.business.taxRate} %`);
   setText($('finance-tip'),stats.business.owned
-    ? `${integer.format(stats.business.owned)} entreprise${stats.business.owned>1?'s':''} · recettes après impôt en trésorerie et taxes dans la caisse publique chaque seconde.`
+    ? `${integer.format(stats.business.owned)} entreprise${stats.business.owned>1?'s':''} · les bénéfices sont versés aux citoyens et les taxes financent tes achats chaque seconde.`
     : 'Achète une entreprise pour percevoir des revenus chaque seconde.');
   setText($('session-stats'), `${integer.format(stats.clicks)} clics · ${format(stats.totalEarned)} roubles produits · ${integer.format(stats.plan.completed)} plans terminés`);
   setText($('inflation-value'), `${stats.taxInflation} % inflation · ${format(stats.corruption)} corruption`);
@@ -948,8 +964,8 @@ $('produce-button').addEventListener('click', event => {
   // One concise announcement per second avoids flooding screen readers.
   if (Date.now() - lastAnnouncement > 1000) {
     $('produce-button').setAttribute('aria-label', t(anthemPlaying
-      ? `Pousser la production : ${numbers.format(result.earned)} roubles gagnés`
-      : `Pousser la production : ${numbers.format(result.earned)} roubles gagnés, ${numbers.format(result.communismLost)} communisme perdu`));
+      ? `Pousser la production : ${numbers.format(result.taxCollected??result.earned)} roubles gagnés`
+      : `Pousser la production : ${numbers.format(result.taxCollected??result.earned)} roubles gagnés, ${numbers.format(result.communismLost)} communisme perdu`));
     lastAnnouncement = Date.now();
   }
 });
@@ -1084,7 +1100,7 @@ $('import-save')?.addEventListener('change', async event => {
     const imported = hydrateState(raw);
     state = imported;
     world=hydrateWorld(raw.world);
-    state.importsOwned=world.usImports;state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);state.bilateralAgreements=world.bilateral.length;state.worldEconomyEnabled=true;
+    state.importsOwned=world.usImports;state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);state.bilateralAgreements=world.bilateral.length;if(!state.worldEconomyEnabled){state.publicBudget=Math.min(RULES.maxNumber,state.publicBudget+state.cash);state.cash=0;}state.worldEconomyEnabled=true;
     save({ backup: true });
     if(!world.origin)requestAnimationFrame(showCountryDialog);
     render();
@@ -1124,7 +1140,7 @@ window.addEventListener('storage', event => {
   // Keep multiple open tabs in step instead of repeatedly overwriting one save.
   try { if (localStorage.getItem(SAVE_KEY) !== event.newValue) return; } catch { return; }
   const incoming = hydrateState(event.newValue);
-  if (!incoming.recovered) { state = incoming;try { const other=localStorage.getItem(WORLD_KEY);if(other)world=hydrateWorld(JSON.parse(other));state.importsOwned=world.usImports;state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);state.bilateralAgreements=world.bilateral.length;state.worldEconomyEnabled=true; } catch {} dirty = false; render(); }
+  if (!incoming.recovered) { state = incoming;try { const other=localStorage.getItem(WORLD_KEY);if(other)world=hydrateWorld(JSON.parse(other));state.importsOwned=world.usImports;state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);state.bilateralAgreements=world.bilateral.length;if(!state.worldEconomyEnabled){state.publicBudget=Math.min(RULES.maxNumber,state.publicBudget+state.cash);state.cash=0;}state.worldEconomyEnabled=true; } catch {} dirty = false; render(); }
 });
 
 window.addEventListener('beforeinstallprompt', event => {
@@ -1204,7 +1220,7 @@ function acquireSession(force=false){
      state.importsOwned=world.usImports;
      state.usCapitalist=!world.partners.includes(USA_COUNTRY_ID);
      state.bilateralAgreements=world.bilateral.length;
-     state.worldEconomyEnabled=true;
+     if(!state.worldEconomyEnabled){state.publicBudget=Math.min(RULES.maxNumber,state.publicBudget+state.cash);state.cash=0;}state.worldEconomyEnabled=true;
    }catch{storageFailure();}
    canWrite=true;
    const warning=$('other-tab-warning');if(warning)warning.hidden=true;
@@ -1312,6 +1328,23 @@ for(const button of document.querySelectorAll('[data-tax-policy]'))button.addEve
   if(!canWrite)return;advance(state);
   if(setTaxPolicy(state,button.dataset.taxPolicy)){
     changed();notify(`Politique appliquée : ${TAX_POLICY_LABELS[state.taxPolicy]}`);
+  }
+});
+$('custom-tax-rate')?.addEventListener('input',()=>{if($('custom-tax-error'))$('custom-tax-error').hidden=true;});
+$('custom-tax-form')?.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!canWrite)return;
+  const input=$('custom-tax-rate'), value=input?.value??'';
+  const rate=Number(value);
+  const error=$('custom-tax-error');
+  if(!/^\d+$/.test(value)||!Number.isInteger(rate)||rate<0||rate>100){
+    if(error)error.hidden=false;
+    return;
+  }
+  advance(state);
+  if(setCustomTaxRate(state,rate)){
+    if(error)error.hidden=true;
+    changed();notify(`Taux personnalisé appliqué : ${rate} %`);
   }
 });
 const anthemAudio = document.getElementById('anthem-audio');
@@ -1504,7 +1537,7 @@ document.getElementById('country-confirm')?.addEventListener('click',()=>{
   const result=chooseCountry(world,choice.value);
   if(!result.ok)return;
   closeDialog(document.getElementById('country-dialog'));
-  state.worldEconomyEnabled=true;
+  if(!state.worldEconomyEnabled){state.publicBudget=Math.min(RULES.maxNumber,state.publicBudget+state.cash);state.cash=0;}state.worldEconomyEnabled=true;
   changed();notify(`Bienvenue en ${result.country.name} ! Fais grandir la coopération.`);
 });
 document.getElementById('world-ownership-filter')?.addEventListener('change',e=>{worldOwnershipFilter=e.currentTarget.value;worldDisplayLimit=30;renderWorld();});
@@ -1513,64 +1546,59 @@ document.getElementById('world-more')?.addEventListener('click',()=>{worldDispla
 
 function updateDiplomacy() {
   if (!canWrite) return;
-  const partners = world.partners.length;
-  if (advanceDiplomacy(state, partners, partners === COUNTRIES.length - 1)) {
+  const partners = world.partners;
+  if (advanceDiplomacy(state, partners, partners.length === COUNTRIES.length - 1)) {
     dirty = true;
-    const crisis=getDiplomaticCrisis(state);
-    notify(`Crise diplomatique : ${crisis.name} · +${formatCorruptionRate(crisis.corruptionPerMinute)} corruption/min. Consulte l’onglet Monde.`);
+    const crisis=getDiplomaticCrises(state).at(-1);
+    const country=COUNTRIES.find(c=>c.id===crisis.countryId);
+    notify(t('Crise diplomatique')+': '+t(country?.name||crisis.name)+' · '+t(crisis.name));
   }
 }
 
 function renderDiplomacy() {
-  const card = $('diplomatic-crisis');
-  const crisis = getDiplomaticCrisis(state);
-  card.hidden = !crisis;
-  if (!crisis) return;
-
-  setText($('diplomatic-crisis-title'), crisis.name);
-  setText($('diplomatic-crisis-description'), crisis.description);
-  setText($('diplomatic-crisis-pressure'), `+${formatCorruptionRate(crisis.corruptionPerMinute)}`);
-  const resolveButton = $('diplomatic-crisis-resolve');
-  resolveButton.disabled = !canWrite || !crisis.ready;
-  setText(resolveButton, crisis.ready ? 'Résoudre la crise' : 'Niveaux requis incomplets');
-
-  const key = JSON.stringify([crisis.id, ...crisis.requirements.map(item => item.current)]);
-  if (key === diplomaticRequirementsKey) return;
-  diplomaticRequirementsKey = key;
-  const list = $('diplomatic-crisis-requirements');
-  list.replaceChildren(...crisis.requirements.map(({ item, name, current, level }) => {
-    const row = document.createElement('li');
-    const label = document.createElement('span');
-    const progress = document.createElement('strong');
-    setText(label, name);
-    progress.textContent = `${integer.format(current)} / ${integer.format(level)}`;
-    row.classList.toggle('is-ready', current >= level);
-    row.append(label, progress);
-    if (current < level) {
-      const project = diplomaticProjects.get(item);
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'measure-link';
-      setText(button, project ? 'Ouvrir dans Caisse' : 'Ouvrir dans Activités');
-      button.setAttribute('aria-label', `${button.textContent} · ${t(name)}`);
-      button.addEventListener('click', () => showMeasure(project
-        ? { screen: 'public', target: `public-project-${project}` }
-        : { screen: 'work', activity: item }));
-      row.append(button);
+  const panel=$('diplomatic-crisis');
+  const crises=getDiplomaticCrises(state);
+  panel.hidden=!crises.length;
+  if(!crises.length){diplomaticRequirementsKey='';return;}
+  const key=JSON.stringify([canWrite,...crises.map(crisis=>[crisis.key,...crisis.requirements.map(item=>item.current)])]);
+  if(key===diplomaticRequirementsKey)return;
+  diplomaticRequirementsKey=key;
+  const list=$('diplomatic-crisis-list');
+  const make=(tag,copy,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(copy)setText(el,copy);return el;};
+  list.replaceChildren(...crises.map(crisis=>{
+    const card=make('article',null,'diplomatic-crisis');
+    const country=COUNTRIES.find(c=>c.id===crisis.countryId);
+    const heading=make('h3');
+    heading.textContent=[country?t(country.name):null,t(crisis.name)].filter(Boolean).join(' — ');
+    const description=make('p',crisis.description);
+    const pressure=make('p',null,'diplomatic-crisis-pressure');
+    pressure.textContent=t('Corruption brute par minute')+' +'+formatCorruptionRate(crisis.corruptionPerMinute);
+    const requirements=make('ul',null,'diplomatic-crisis-requirements');
+    for(const {item,name,current,level} of crisis.requirements){
+      const row=make('li'),label=make('span',name),progress=make('strong');
+      progress.textContent=integer.format(current)+' / '+integer.format(level);
+      row.classList.toggle('is-ready',current>=level);
+      row.append(label,progress);
+      if(current<level){
+        const project=diplomaticProjects.get(item);
+        const button=make('button',project?'Ouvrir dans Caisse':'Ouvrir dans Activités','measure-link');
+        button.type='button';
+        button.addEventListener('click',()=>showMeasure(project?{screen:'public',target:'public-project-'+project}:{screen:'work',activity:item}));
+        row.append(button);
+      }
+      requirements.append(row);
     }
-    return row;
+    const resolve=make('button',crisis.ready?'Résoudre la crise':'Niveaux requis incomplets','primary-button');
+    resolve.type='button';resolve.disabled=!canWrite||!crisis.ready;
+    resolve.addEventListener('click',()=>{
+      if(!canWrite)return;
+      const now=Date.now();advance(state,now);
+      if(resolveDiplomaticCrisis(state,now,Math.random,crisis.key)){changed();notify('Crise diplomatique résolue.');}
+    });
+    card.append(heading,description,pressure,make('h4','Niveaux requis'),requirements,resolve);
+    return card;
   }));
 }
-
-$('diplomatic-crisis-resolve')?.addEventListener('click', () => {
-  if (!canWrite) return;
-  const now = Date.now();
-  advance(state, now);
-  if (resolveDiplomaticCrisis(state, now)) {
-    changed();
-    notify('Crise diplomatique résolue.');
-  }
-});
 
 function renderWorld(){
   const target=document.getElementById('world-list');if(!target)return;
@@ -1619,7 +1647,7 @@ function renderWorld(){
     more.hidden=!showLimited||remaining===0;
     more.textContent=t(`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`);
   }
-  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,world.waveCommunismAnchors,state.communism,Math.floor(state.cash),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
+  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,world.waveCommunismAnchors,state.communism,Math.floor(purchaseFunds(state)),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
   if(target.dataset.signature===signature)return;
   target.dataset.signature=signature;
   const frag=document.createDocumentFragment();
@@ -1641,7 +1669,7 @@ function renderWorld(){
     funding.textContent=t(item.home||item.joined?'':`Investissement : ${money(item.cost)}`);
     const bonus=document.createElement('p');bonus.className='country-bonus';bonus.textContent=t(`+${format(item.productionBonus)} production · +${format(item.taxesBonus)} taxes · +${format(item.communismBonus)} communisme`);
     const button=document.createElement('button');button.type='button';button.className='country-action';button.disabled=!canWrite||!item.available;
-    button.textContent=t(item.home?'Point de départ':item.joined?'Partenaire ✓':state.communism<item.threshold?'À débloquer':!item.confidenceOk?'Corruption trop élevée':state.cash<item.cost?'Financement insuffisant':`Coopérer · ${money(item.cost)}`);
+    button.textContent=t(item.home?'Point de départ':item.joined?'Partenaire ✓':state.communism<item.threshold?'À débloquer':!item.confidenceOk?'Corruption trop élevée':purchaseFunds(state)<item.cost?'Financement insuffisant':`Coopérer · ${money(item.cost)}`);
     button.addEventListener('click',()=>{
       if(!canWrite)return;advance(state);const previousStage=getWorldStage(world);const result=cooperate(world,state,item.id);
       if(!result.ok){renderWorld();return;}
@@ -1660,3 +1688,25 @@ function renderWorld(){
   if(!items.length){const empty=document.createElement('p');empty.className='empty-state';empty.textContent=t('Aucun pays dans cette sélection.');target.append(empty);}
 }
 if(!world.origin)requestAnimationFrame(showCountryDialog);
+
+// In-game only: no permissions, tracking, background notifications or external scripts.
+let checkingUpdate=false;
+async function refreshUpdateNotice(){
+ if(checkingUpdate||document.hidden)return;
+ checkingUpdate=true;
+ try{
+  const result=await checkUpdateNotice({native:document.documentElement.dataset.nativeApp==='true',storage:localStorage});
+  if(!result)return;
+  const panel=$('update-notice');
+  setText($('update-notice-title'),'Nouvelle version disponible');
+  $('update-notice-message').textContent=(result.message?.[language]||result.message?.fr||t('Une mise à jour du jeu a été publiée sur GitHub.'))+(result.version?' · '+result.version:'');
+  const action=$('update-notice-action');
+  action.href=result.url;
+  setText(action,result.native?'Télécharger la mise à jour Android':'Afficher les nouveautés');
+  $('update-notice-dismiss').onclick=()=>{try{localStorage.setItem('cws:dismissed-update:'+result.id,'1');}catch{}panel.hidden=true;};
+  panel.hidden=false;
+ }catch{}finally{checkingUpdate=false;}
+}
+refreshUpdateNotice();
+setInterval(refreshUpdateNotice,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshUpdateNotice();});
