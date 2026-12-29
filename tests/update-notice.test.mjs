@@ -43,7 +43,7 @@ test('network failures and a missing installed metadata file do not trigger fals
 });
 test('UI hides stale alerts and uses the update-only download action',()=>{
  const app=readFileSync(new URL('../web/runtime-anthem-v15/app.js',import.meta.url),'utf8');
- assert.match(app,/if\(!result\)\{panel\.hidden=true;\$\('update-notice-action'\)\.removeAttribute\('href'\);return;/);
+ assert.match(app,/if\(!result\)\{panel\.hidden=true;currentUpdate=null;\$\('update-notice-action'\)\.removeAttribute\('href'\)/);
  assert.match(app,/setText\(action,'Télécharger la mise à jour Android'\)/);
  const workflow=readFileSync(new URL('../.github/workflows/android-debug.yml',import.meta.url),'utf8');
  assert.match(workflow,/'web\/\*\*'\s*\n\s*- '!web\/update-news\.json'/);

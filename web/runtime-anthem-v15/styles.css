@@ -4040,3 +4040,9 @@ button[data-screen].needs-attention::after {
 .custom-tax-form p{margin:0;font-size:12px}
 .custom-tax-status strong{font-variant-numeric:tabular-nums}
 #custom-tax-error{color:#b9372e}
+
+.native-update-settings{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #d5c7ba;border-radius:12px}
+.native-update-settings h3,.native-update-settings p{margin:0}
+.native-update-option{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:650}
+.native-update-option input{width:20px;height:20px;accent-color:#b9372e;flex:none}
+.native-update-settings button{min-height:44px}
