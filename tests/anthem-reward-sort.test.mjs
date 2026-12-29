@@ -20,19 +20,19 @@ test('anthem grants at least 10 communism, then 3x when passive production excee
  assert.equal(getCommunismPerMinute(s),3.33);
  assert.equal(getAnthemReward(s),10);
  s.owned.matches=334;
- assert.ok(Math.abs(getAnthemReward(s)-10.02)<1e-10);
+ assert.equal(getAnthemReward(s),10);
  s.owned.matches=800;
  assert.equal(getCommunismPerMinute(s),8);
  assert.equal(getAnthemReward(s),24);
  s.propagandaAgencies=2;
  assert.equal(getCommunismPerMinute(s),8.36);
- assert.ok(Math.abs(getAnthemReward(s)-25.08)<1e-10);
+ assert.equal(getAnthemReward(s),25);
 });
 test('anthem grants four minutes of passive communism starting exactly at 20/min',()=>{
  const s=state(),w=start();
  s.owned.matches=1999;
  assert.ok(Math.abs(getCommunismPerMinute(s)-19.99)<1e-10);
- assert.ok(Math.abs(getAnthemReward(s)-59.97)<1e-10);
+ assert.equal(getAnthemReward(s),60);
  s.owned.matches=2000;
  assert.equal(getCommunismPerMinute(s),20);
  assert.equal(getAnthemReward(s),80);
@@ -49,14 +49,14 @@ test('anthem multiplier increases by one at every additional 20/min threshold',(
   s.owned.matches=count;
   const rate=getCommunismPerMinute(s);
   assert.ok(Math.abs(rate-count/100)<1e-10);
-  assert.ok(Math.abs(getAnthemReward(s)-rate*multiplier)<1e-9);
+  assert.equal(getAnthemReward(s),Math.round(rate*multiplier));
  }
  s.owned.matches=6000;
  const before=s.communism;
  assert.deepEqual(rewardAnthem(w,s),{ok:true,points:360});
  assert.equal(s.communism,before+360);
 });
-test('full listening pays exactly the computed fractional reward and remains repeatable',()=>{
+test('full listening pays exactly the computed whole-point reward and remains repeatable',()=>{
  const s=state(),w=start();
  s.owned.matches=20;
  const before=s.communism;
@@ -125,4 +125,13 @@ test('active web page uses sharp art, live reward and origin-first cooperation c
  assert.match(css,/conic-gradient/);
  assert.match(image,/<svg/);
  assert.ok(image.length>1000);
+});
+
+test('anthem rounds below, at and above a half point, both quoted and awarded',()=>{
+ for(const [count,expected] of [[349,10],[350,11],[351,11],[383,11],[384,12]]){
+  const s=state(),w=start();s.owned.matches=count;
+  assert.equal(getAnthemReward(s),expected);
+  assert.deepEqual(rewardAnthem(w,s),{ok:true,points:expected});
+  assert.equal(s.communism,1000+expected);
+ }
 });

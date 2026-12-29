@@ -1,5 +1,33 @@
 /* English display strings. Never translate save keys, identifiers or simulation data. */
 export const EN = Object.freeze({
+  "Taux personnalisé (0 à 100 %)": "Custom rate (0 to 100%)",
+  "Taux actuellement appliqué": "Current tax rate",
+  "Appliquer": "Apply",
+  "Entre un nombre entier entre 0 et 100.": "Enter a whole number between 0 and 100.",
+  "Production · part de l’État": "Production · state share",
+
+  "Citoyens (population simulée)": "Citizens (simulated population)",
+  "Revenus cumulés versés aux citoyens": "Total income distributed to citizens",
+  "Citoyens / s": "Citizens / s",
+  "Redistribution aux citoyens": "Distribution to citizens",
+  "Nouvelle version disponible": "New version available",
+  "Afficher les nouveautés": "See what’s new",
+  "Télécharger la mise à jour Android": "Download the Android update",
+  "Fermer la notification": "Dismiss notification",
+  "Une mise à jour du jeu a été publiée sur GitHub.": "A game update has been published on GitHub.",
+  "Actualiser le jeu": "Reload the game",
+  "Notification de mise à jour": "Update notification",
+
+  "Crises diplomatiques en cours": "Ongoing diplomatic crises",
+  "Tous les achats d’entreprises et les investissements sont financés par la caisse publique. Les bénéfices après impôt sont versés aux citoyens.": "All business purchases and investments are funded by public funds. After-tax profits go to citizens.",
+  "Recettes fiscales · par seconde": "Tax revenue · per second",
+  "Revenus versés aux citoyens": "Income distributed to citizens",
+  "Choisis la part du chiffre d’affaires et du stakhanovisme versée à la caisse publique. Taxer davantage permet de financer les achats.": "Choose the share of turnover and Stakhanovism production paid into public funds. Higher taxes help fund purchases.",
+  "Les taxes financent les achats, les investissements et l’entretien. La corruption réduit progressivement les recettes fiscales et le solde de la caisse.": "Taxes fund purchases, investment and maintenance. Corruption gradually reduces tax receipts and public reserves.",
+  "Fuite de la caisse liée à la corruption": "Public reserve leakage due to corruption",
+  "Appuie sur « Produire ». La part imposée de chaque action alimente la caisse publique.": "Tap Produce. The taxed share of each action goes into public funds.",
+  "Au-delà de 10 ₽/s de chiffre d’affaires, chaque clic produit le double de ces revenus, imposé au taux choisi.": "Above 10 ₽/s in turnover, each click generates twice that revenue, taxed at the chosen rate.",
+
   "Aucune corruption.": "No corruption.",
   "Les activités ordinaires ne créent aucune corruption. Les investissements sensibles rapportent davantage de communisme que de corruption, mais leur risque peut faire baisser la confiance. Certains besoins en attente et les crises annoncées peuvent aussi augmenter la corruption.": "Ordinary activities create no corruption. Sensitive investments generate more communism than corruption, but their risk may reduce confidence. Some pending needs and announced crises can also increase corruption.",
   "+6 communisme · +5 corruption à l’achat ; +0,24 communisme/min · +0,15 corruption/min": "+6 communism · +5 corruption on purchase; +0.24 communism/min · +0.15 corruption/min",

@@ -4021,3 +4021,22 @@ button[data-screen].needs-attention::after {
 .world-toolbar{flex-wrap:wrap;justify-content:flex-start}
 .world-toolbar select{max-width:100%;min-width:0}
 .investment-actions [hidden]{display:none!important}
+
+/* A dismissible in-game update notice and independent diplomatic crisis cards. */
+#update-notice{max-width:900px;margin:12px auto;padding:12px 16px}
+#update-notice p{margin:0;line-height:1.45}
+#update-notice>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#update-notice a,#update-notice button{min-height:44px}
+#diplomatic-crisis-list{display:grid;gap:10px}
+#diplomatic-crisis-list>.diplomatic-crisis{margin:0}
+@media(max-width:700px){#update-notice{margin:10px 12px}}
+
+.custom-tax-form{margin-top:12px;padding:12px;border:1px solid #d7c6ba;border-radius:9px;display:grid;gap:8px;color:inherit}
+.custom-tax-form label{font-weight:700;font-size:13px}
+.custom-tax-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.custom-tax-controls input{width:85px;min-width:0;padding:9px;border:1px solid #d7c6ba;border-radius:7px;background:#fff;color:#332b26;font-size:16px}
+.custom-tax-controls button{padding:9px 14px;background:#b9372e;color:#fff;border:1px solid #b9372e;border-radius:7px;font-weight:700;cursor:pointer}
+.custom-tax-controls button:disabled{opacity:.5}
+.custom-tax-form p{margin:0;font-size:12px}
+.custom-tax-status strong{font-variant-numeric:tabular-nums}
+#custom-tax-error{color:#b9372e}

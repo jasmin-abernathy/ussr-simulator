@@ -8,7 +8,7 @@ import {
 } from '../web/runtime-anthem-v15/engine.js';
 const NOW=1700000000000;
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
-const ready=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=500;s.cash=1e9;return s;};
+const ready=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=500;s.publicBudget=1e9;return s;};
 test('posters award communism and increase corruption without reducing political reward',()=>{
  const s=ready();const before=s.communism;
  assert.equal(CORRUPTION_PURCHASE.posters,2);

@@ -12,7 +12,7 @@ const now = 1700000000000;
 test('a plan stays available below the launch threshold after a political penalty and reload', () => {
   const state = createState(now);
   state.worldEconomyEnabled = true;
-  state.cash = state.totalEarned = 1000;
+  state.publicBudget = state.totalEarned = 1000;
   state.communism = RULES.planUnlock;
 
   assert.deepEqual(startPlan(state, now), { ok: true, durationMs: RULES.planDurationMs });
@@ -33,16 +33,16 @@ test('a plan stays available below the launch threshold after a political penalt
   assert.equal(offline.communism, RULES.planUnlock - 1);
 
   const ready = hydrateState(exportState(offline, end), end);
-  const before = ready.cash;
+  const before = ready.publicBudget;
   assert.equal(ready.recovered, false);
   assert.equal(getStats(ready).plan.unlocked, true);
   assert.equal(getStats(ready).plan.communismReward, RULES.planCommunismReward);
   assert.deepEqual(claimPlan(ready, end), { ok: true, earned: RULES.planReward, communism: RULES.planCommunismReward });
-  assert.equal(ready.cash, before + RULES.planReward);
+  assert.equal(ready.publicBudget, before + RULES.planReward);
 
   const claimed = hydrateState(exportState(ready, end), end);
   assert.equal(claimPlan(claimed, end).reason, 'plan-not-ready');
-  assert.equal(claimed.cash, before + RULES.planReward);
+  assert.equal(claimed.publicBudget, before + RULES.planReward);
   assert.equal(claimed.communism, RULES.planUnlock - 1 + RULES.planCommunismReward);
   assert.equal(getStats(claimed).plan.reward, 6000000);
   assert.equal(getStats(claimed).plan.unlocked, true);
@@ -76,7 +76,7 @@ test('duration is fixed at launch, rouble rewards grow, and communism rewards re
 
 test('plan communism reward is five anthem bonuses above 100 and at least 500 otherwise',()=>{
  const s=createState(now);s.worldEconomyEnabled=true;s.communism=RULES.planUnlock;
- for(const [count,anthem,plan] of [[0,10,500],[2400,96,500],[2500,100,500],[2501,100.04,500.2],[4000,200,1000],[6000,360,1800]]){
+ for(const [count,anthem,plan] of [[0,10,500],[2400,96,500],[2500,100,500],[2501,100,500],[2513,101,505],[4000,200,1000],[6000,360,1800]]){
   s.owned.matches=count;
   assert.ok(Math.abs(getAnthemReward(s)-anthem)<1e-9);
   assert.ok(Math.abs(getPlanCommunismReward(s)-plan)<1e-9);

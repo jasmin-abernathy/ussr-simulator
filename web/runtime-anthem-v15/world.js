@@ -1,5 +1,5 @@
-import {getAnthemReward,applyCommunismReward,SENSITIVE_CORRUPTION} from './engine.js?v=2026-12-28-plan-reward-5';
-export {getAnthemReward,ANTHEM_REWARD_MULTIPLIER,ANTHEM_BOOSTED_REWARD_MULTIPLIER,ANTHEM_BOOSTED_RATE_THRESHOLD,ANTHEM_MIN_REWARD} from './engine.js?v=2026-12-28-plan-reward-5';
+import {getAnthemReward,applyCommunismReward,SENSITIVE_CORRUPTION,purchaseFunds,spendPurchaseFunds} from './engine.js?v=2026-12-29-public-funding-1';
+export {getAnthemReward,ANTHEM_REWARD_MULTIPLIER,ANTHEM_BOOSTED_REWARD_MULTIPLIER,ANTHEM_BOOSTED_RATE_THRESHOLD,ANTHEM_MIN_REWARD} from './engine.js?v=2026-12-29-public-funding-1';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
 // Independent cooperative-world expansion, not part of the 2016 historical engine.
@@ -240,16 +240,16 @@ export function getCooperation(w,state,id){
   const confidence=getConfidence(state);
   const confidenceRequired=.85;
   const confidenceOk=confidence>=confidenceRequired;
-  return {...c,threshold,cost,politicalContext:political.reason,stage:getCountryWave(w,id),unlocked,joined,home,confidence,confidenceRequired,confidenceOk,productionBonus:10+index*3,taxesBonus:5+index*2,communismBonus:5+Math.floor(index/3),available:Boolean(w.origin)&&unlocked&&!home&&!joined&&state.communism>=threshold&&confidenceOk&&state.cash>=cost};
+  return {...c,threshold,cost,politicalContext:political.reason,stage:getCountryWave(w,id),unlocked,joined,home,confidence,confidenceRequired,confidenceOk,productionBonus:10+index*3,taxesBonus:5+index*2,communismBonus:5+Math.floor(index/3),available:Boolean(w.origin)&&unlocked&&!home&&!joined&&state.communism>=threshold&&confidenceOk&&purchaseFunds(state)>=cost};
 }
 export function cooperate(w,state,id){
   const c=getCooperation(w,state,id);if(!w.origin||!c||c.home||c.joined)return {ok:false,reason:"unavailable"};
   if(!c.unlocked)return {ok:false,reason:"stage-locked"};
   if(state.communism<c.threshold)return {ok:false,reason:"locked"};
   if(!c.confidenceOk)return {ok:false,reason:"corruption"};
-  if(state.cash<c.cost)return {ok:false,reason:"funds"};
+  if(purchaseFunds(state)<c.cost)return {ok:false,reason:"funds"};
   const previousStage=getWorldStage(w);
-  state.cash-=c.cost;state.counters.production+=c.productionBonus;state.counters.taxes+=c.taxesBonus;state.communism+=c.communismBonus;
+  spendPurchaseFunds(state,c.cost);state.counters.production+=c.productionBonus;state.counters.taxes+=c.taxesBonus;state.communism+=c.communismBonus;
   w.partners.push(id);
   (w.cooperationPrices??={})[id]=c.cost;
   if(getWorldStage(w)>previousStage)ensureWaveCommunismAnchor(w,state);
@@ -271,6 +271,11 @@ export function rankCountriesByCooperationCost(world,state,countries=COUNTRIES){
  });
 }
 
+// A deliberately simulated population, not demographic data: each member country represents one million citizens.
+export const CITIZENS_PER_COUNTRY=1000000;
+export function getCitizenCount(w){
+ return new Set([w.origin,...(w.partners||[])].filter(id=>byId.has(id))).size*CITIZENS_PER_COUNTRY;
+}
 export function getWorldStats(w){
  const partners=w.partners.filter(x=>byId.has(x)&&x!==w.origin);
  const joined=new Set(partners);
@@ -306,12 +311,12 @@ export function getUSImportOffer(w,state){
  const cost=Math.round(35000*Math.pow(1.18,count));
  const capitalist=!w.partners.includes(USA_COUNTRY_ID);
  return {count,cost,capitalist,corruptionPerMinute:capitalist?SENSITIVE_CORRUPTION.imports.perMinute:0,corruptionOnPurchase:capitalist?SENSITIVE_CORRUPTION.imports.onPurchase:0,communismOnPurchase:SENSITIVE_CORRUPTION.imports.communismOnPurchase,communismPerMinute:SENSITIVE_CORRUPTION.imports.communismPerMinute,
- available:count<10000&&state.cash>=cost&&state.communism>=150};
+ available:count<10000&&purchaseFunds(state)>=cost&&state.communism>=150};
 }
 export function buyUSImports(w,state){
  const offer=getUSImportOffer(w,state);
  if(!offer.available)return {ok:false,reason:state.communism<150?'locked':'funds'};
- state.cash-=offer.cost;
+ spendPurchaseFunds(state,offer.cost);
  if(offer.capitalist)state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
  const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
  w.usImports+=1;state.importsOwned=w.usImports;
@@ -340,12 +345,12 @@ export function getBureaucracyOffer(state){
  const count=state.bureaucracyOffices||0;
  const cost=Math.round(1200*Math.pow(1.32,count));
  return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.bureaucracy.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.bureaucracy.perMinute,communismOnPurchase:SENSITIVE_CORRUPTION.bureaucracy.communismOnPurchase,communismPerMinute:SENSITIVE_CORRUPTION.bureaucracy.communismPerMinute,
-  collectionBonusPercent:2,available:count<1000&&state.communism>=25&&state.cash>=cost};
+  collectionBonusPercent:2,available:count<1000&&state.communism>=25&&purchaseFunds(state)>=cost};
 }
 export function buyBureaucracy(state){
  const offer=getBureaucracyOffer(state);
  if(!offer.available)return {ok:false,reason:state.communism<25?'locked':'funds'};
- state.cash-=offer.cost;
+ spendPurchaseFunds(state,offer.cost);
  state.bureaucracyOffices+=1;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
  const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
@@ -358,13 +363,13 @@ export function getBilateralOffer(world,state,id){
  const cost=4500+Number(id)*350;
  return {...country,cost,signed,corruptionOnPurchase:SENSITIVE_CORRUPTION.bilateral.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.bilateral.perMinute,communismOnPurchase:SENSITIVE_CORRUPTION.bilateral.communismOnPurchase,communismPerMinute:SENSITIVE_CORRUPTION.bilateral.communismPerMinute,
   businessIncomeBonusPercent:1,
-  available:!signed&&state.cash>=cost&&state.communism>=100};
+  available:!signed&&purchaseFunds(state)>=cost&&state.communism>=100};
 }
 export function buyBilateralAgreement(world,state,id){
  const offer=getBilateralOffer(world,state,id);
  if(!offer||offer.signed)return {ok:false,reason:'unavailable'};
  if(!offer.available)return {ok:false,reason:state.communism<100?'locked':'funds'};
- state.cash-=offer.cost;
+ spendPurchaseFunds(state,offer.cost);
  world.bilateral.push(id);
  state.bilateralAgreements=world.bilateral.length;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);

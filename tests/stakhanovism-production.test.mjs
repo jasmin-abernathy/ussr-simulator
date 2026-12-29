@@ -24,17 +24,18 @@ test('Stakhanovist political losses survive save and reload even below bonuses e
  assert.equal(loaded.owned.matches,5);
  assert.equal(loaded.clicks,3);
 });
-test('manual production doubles automatic net commercial income above 10 roubles/second',()=>{
+test('manual production doubles automatic gross turnover above 10 roubles/second',()=>{
  const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=8;s.cash=0;
  s.owned.matches=100;
- const income=getBusinessEconomy(s).netToTreasuryPerSecond;
+ const income=getBusinessEconomy(s).grossPerSecond;
  assert.ok(income>10);
  assert.equal(STAKHANOV_INCOME_THRESHOLD,10);
  assert.equal(STAKHANOV_INCOME_MULTIPLIER,2);
  close(getStats(s).productionPerClick,income*2);
  const result=clickProduce(s);
  close(result.earned,income*2);
- close(s.cash,income*2);
+ close(s.cash,income*2*.7);
+ close(s.publicBudget,income*2*.3);
  close(result.communismLost,.05);
  close(s.communism,7.95);
 });
@@ -49,15 +50,15 @@ test('click keeps the original formula at and below the 10 roubles/second thresh
  const click=clickProduce(s);
  close(click.earned,getStats(s).productionPerClick);
 });
-test('higher fiscal rates immediately adjust the 2x Stakhanovist commercial-income reward',()=>{
+test('higher fiscal rates redistribute more of the same Stakhanovist gross reward',()=>{
  const s=createState(NOW);s.worldEconomyEnabled=true;s.owned.matches=50;
  s.taxPolicy='social';
- const lowerTax=getStats(s).productionPerClick;
+ const lowerTax=getStats(s).publicPerClick;
  s.taxPolicy='solidarity';
- const higherTax=getStats(s).productionPerClick;
- assert.ok(lowerTax>higherTax);
- close(lowerTax,getBusinessEconomy({...s,taxPolicy:'social'}).netToTreasuryPerSecond*2);
- close(higherTax,getBusinessEconomy(s).netToTreasuryPerSecond*2);
+ const higherTax=getStats(s).publicPerClick;
+ assert.ok(lowerTax<higherTax);
+ close(lowerTax,getBusinessEconomy(s).grossPerSecond*2*.3);
+ close(higherTax,getBusinessEconomy(s).grossPerSecond*2*.7);
 });
 test('legacy non-world engine retains its original click behaviour',()=>{
  const s=createState(NOW);s.communism=2;
@@ -70,7 +71,7 @@ test('Stakhanovist terminology, cost visibility and prior commentary are display
  assert.match(html,/>Pousser la production</);
  assert.match(html,/−0,05 communisme \/ clic/);
  assert.match(html,/Le camarade Stakhanov approuverait/);
- assert.ok(html.includes('Au-delà de 10 ₽/s de revenus automatiques, chaque clic rapporte le double de ces revenus'));
+ assert.ok(html.includes('Au-delà de 10 ₽/s de chiffre d’affaires, chaque clic produit le double de ces revenus'));
 });
 
 test('secret listening interaction disables only the political cost of Stakhanovist clicks',()=>{
@@ -81,7 +82,8 @@ test('secret listening interaction disables only the political cost of Stakhanov
  close(playing.earned,normalRevenue);
  close(playing.communismLost,0);
  close(s.communism,5);
- close(s.cash,startingCash+normalRevenue);
+ close(s.cash,startingCash+normalRevenue*.7);
+ close(s.publicBudget,normalRevenue*.3);
  assert.equal(s.clicks,1);
  const paused=clickProduce(s,{anthemPlaying:false});
  close(paused.earned,normalRevenue);

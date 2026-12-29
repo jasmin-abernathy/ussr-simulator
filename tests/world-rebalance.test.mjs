@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createState,quoteActivityConversion,convertActivity,getCorruptionSources,exportState,hydrateState} from '../web/runtime-anthem-v15/engine.js';
 import {createWorld,chooseCountry,getCampaignWaves,getCooperation,cooperate,hydrateWorld,ensureWaveCommunismAnchor,getPoliticalDifficulty,getConfidence,getBilateralOffer,buyBilateralAgreement,convertBilateralAgreement,convertUSImports,buyUSImports,USA_COUNTRY_ID,USA_COOPERATION_COST} from '../web/runtime-anthem-v15/world.js';
-const start=()=>{const s=createState(1700000000000),w=createWorld();s.worldEconomyEnabled=true;s.communism=1e9;s.cash=1e12;chooseCountry(w,'0');return {s,w};};
+const start=()=>{const s=createState(1700000000000),w=createWorld();s.worldEconomyEnabled=true;s.communism=1e9;s.publicBudget=1e12;chooseCountry(w,'0');return {s,w};};
 const base=c=>c.id===USA_COUNTRY_ID?USA_COOPERATION_COST:Math.round((1500+getPoliticalDifficulty(c).threshold*6.5)/50)*50;
 test('next wave adds the highest actual paid price, including after reload and solidarity changes',()=>{
  const {s,w}=start(),waves=getCampaignWaves(w);

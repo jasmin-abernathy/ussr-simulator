@@ -45,12 +45,29 @@ const addMoney = (state, amount) => {
   state.totalEarned = cap(state.totalEarned + credited);
   return credited;
 };
+// All purchases in the world economy draw on state funds, never private profits.
+export const purchaseFunds=state=>state.worldEconomyEnabled?(state.publicBudget||0):state.cash;
+export function spendPurchaseFunds(state,cost){
+ if(!Number.isFinite(cost)||cost<0||purchaseFunds(state)<cost)return false;
+ if(state.worldEconomyEnabled){state.publicBudget=Math.max(0,state.publicBudget-cost);state.publicSpent=cap((state.publicSpent||0)+cost);}
+ else state.cash=Math.max(0,state.cash-cost);
+ return true;
+}
+export const corruptionTaxLeakage=state=>.45*Math.max(0,state.corruption||0)/(150+Math.max(0,state.corruption||0));
+// A reserve loses at most 0.15% per minute; no sudden confiscation.
+export const corruptionReserveLossRate=state=>.0015*Math.max(0,state.corruption||0)/(200+Math.max(0,state.corruption||0));
+function addPublicMoney(state,amount,countAsTax=false){
+ const credited=Math.min(cap(amount),RULES.maxNumber-state.publicBudget);
+ state.publicBudget+=credited;
+ if(countAsTax)state.publicTaxesCollected=cap(state.publicTaxesCollected+credited);
+ return credited;
+}
 
 /** Return a new version-1 state. All dates are UTC epoch milliseconds. */
 export function createState(now = Date.now()) {
   return {
     version: RULES.saveVersion,
-    cash: 0, totalEarned: 0, publicBudget: 0, publicTaxesCollected: 0, publicSpent: 0, publicServicesLevel: 0, internationalAidLevel: 0, publicTransportLevel: 0, publicHousingLevel: 0, transparencyHouses: 0, citizensInspectorates: 0, publicNeedsPending: 0, publicNeedsGenerated: 0, publicNeedsResolved: 0, publicNeedNextScore: 1, publicNeedLastAt: 0, corruptionAudits: 0, lastAuditAt: 0, auditCharges: 1, auditChargeAt: time(now), crisesPending: 0, crisesGenerated: 0, crisisRemainderMs: 0, clicks: 0, automaticSeconds: 0, communism: 0, corruption: 0, importsOwned: 0, bureaucracyOffices: 0, propagandaAgencies: 0, mobilizationHouses: 0, ideologyInstitutes: 0, bilateralAgreements: 0, usCapitalist: true, worldEconomyEnabled: false, taxPolicy: 'balanced', secondRemainderMs: 0, communismRemainderMs: 0, economyTickMode: 'seconds-v1',
+    cash: 0, totalEarned: 0, publicBudget: 0, publicFundingVersion: 1, corruptionLoss: 0, infrastructureCosts: 0, infrastructureCashLoss: 0, publicTaxesCollected: 0, publicSpent: 0, publicServicesLevel: 0, internationalAidLevel: 0, publicTransportLevel: 0, publicHousingLevel: 0, transparencyHouses: 0, citizensInspectorates: 0, publicNeedsPending: 0, publicNeedsGenerated: 0, publicNeedsResolved: 0, publicNeedNextScore: 1, publicNeedLastAt: 0, corruptionAudits: 0, lastAuditAt: 0, auditCharges: 1, auditChargeAt: time(now), crisesPending: 0, crisesGenerated: 0, crisisRemainderMs: 0, clicks: 0, automaticSeconds: 0, communism: 0, corruption: 0, importsOwned: 0, bureaucracyOffices: 0, propagandaAgencies: 0, mobilizationHouses: 0, ideologyInstitutes: 0, bilateralAgreements: 0, usCapitalist: true, worldEconomyEnabled: false, taxPolicy: 'social', customTaxRate: 30, secondRemainderMs: 0, communismRemainderMs: 0, economyTickMode: 'seconds-v1',
     owned: Object.fromEntries(ACTIVITIES.map(item => [item.id, 0])),
     counters: { production: RULES.initialProduction, taxes: 0, productionBonusPercent: 0, taxBonusPercent: 0 },
     productionSteps: 0, taxSteps: 0,
@@ -116,7 +133,12 @@ export function hydrateState(raw, now = Date.now()) {
   state.bilateralAgreements=raw.bilateralAgreements===undefined?0:readNumber(raw.bilateralAgreements,0,48,true);
   state.usCapitalist=raw.usCapitalist===false?false:true;
   state.worldEconomyEnabled=raw.worldEconomyEnabled===true;
-  state.taxPolicy=['social','balanced','solidarity'].includes(raw.taxPolicy)?raw.taxPolicy:'balanced';
+  state.taxPolicy=['social','balanced','solidarity'].includes(raw.taxPolicy)?raw.taxPolicy:'social';
+  if(raw.publicFundingVersion!==1)state.taxPolicy=raw.taxPolicy==='solidarity'?'balanced':'social';
+  if(raw.publicFundingVersion===1&&validCustomTaxRate(raw.customTaxRate)){
+    state.customTaxRate=raw.customTaxRate;
+    if(raw.taxPolicy==='custom')state.taxPolicy='custom';
+  }
   // Legacy saves used minute-long payout intervals. Preserve fractional
   // progress but do not grant 60 seconds of retroactive income on migration.
   const legacyRemainder=raw.minuteRemainderMs===undefined?0:readNumber(raw.minuteRemainderMs,0,59999.999);
@@ -128,7 +150,7 @@ export function hydrateState(raw, now = Date.now()) {
   // offline period is still credited once by advance() after hydration.
   state.communismRemainderMs=raw.communismRemainderMs===undefined
     ? 0 : readNumber(raw.communismRemainderMs,0,59999.999);
-  // Existing roubles are untouched; only future tax income goes to the public budget.
+  // Existing spendable funds are migrated once into the state budget.
   state.publicBudget=raw.publicBudget===undefined?0:readNumber(raw.publicBudget,0);
   state.publicTaxesCollected=raw.publicTaxesCollected===undefined?0:readNumber(raw.publicTaxesCollected,0);
   state.publicSpent=raw.publicSpent===undefined?0:readNumber(raw.publicSpent,0);
@@ -150,6 +172,8 @@ export function hydrateState(raw, now = Date.now()) {
   state.crisesGenerated=raw.crisesGenerated===undefined?0:readNumber(raw.crisesGenerated,0,Number.MAX_SAFE_INTEGER,true);
   state.crisisRemainderMs=raw.crisisRemainderMs===undefined?0:readNumber(raw.crisisRemainderMs,0,899999.999);
   state.cash = readNumber(raw.cash, 0);
+  state.corruptionLoss=raw.corruptionLoss===undefined?0:readNumber(raw.corruptionLoss,0);
+  if(raw.publicFundingVersion!==1&&state.worldEconomyEnabled){state.publicBudget=cap(state.publicBudget+state.cash);state.cash=0;}
   state.totalEarned = Math.max(state.cash, readNumber(raw.totalEarned, state.cash));
   // Political costs may legitimately lower communism below the historical sum
   // of purchase bonuses. Preserve the saved value in world-economy games.
@@ -216,16 +240,16 @@ export function manualProductionBonus(state){
   // 25% of one second of factory turnover, rounded to the visible cent.
   return Math.round(Math.min(RULES.maxNumber,turnover*.25)*100)/100;
 }
-/** Stakhanovism doubles one second of automatic commercial income once it
+/** Stakhanovism doubles one second of gross commercial turnover once it
  * exceeds 10 roubles per second; below that threshold the existing click
- * calculation applies. The public treasury is not counted as personal income.
+ * calculation applies. The gross action is then taxed at the chosen rate.
  */
 export const STAKHANOV_INCOME_THRESHOLD=10;
 export const STAKHANOV_INCOME_MULTIPLIER=2;
 const production = state => {
   if(!state.worldEconomyEnabled)
     return grossProduction(state)*(1-inflation(state.productionSteps,RULES.productionInflationStep)/100);
-  const automaticIncome=getBusinessEconomy(state).netToTreasuryPerSecond;
+  const automaticIncome=getBusinessEconomy(state).grossPerSecond;
   return automaticIncome>STAKHANOV_INCOME_THRESHOLD
     ? cap(automaticIncome*STAKHANOV_INCOME_MULTIPLIER)
     : cap(RULES.initialProduction+manualProductionBonus(state));
@@ -294,8 +318,7 @@ export function getCorruptionSources(state){
    add(id,rule.name,state[rule.field],rule.corruptionPerMinute);
   for(const need of getPendingPublicNeeds(state))
    add('public-need-'+need.index,need.name,1,need.corruptionPerMinute);
-  const crisis=diplomaticScenariosById.get(state.diplomacy?.activeId);
-  if(crisis)add(crisis.id,crisis.name,1,crisis.corruptionPerMinute);
+  for(const crisis of getDiplomaticCrises(state))add(crisis.key,crisis.name,1,crisis.corruptionPerMinute);
  }
  if(state.usCapitalist!==false)
   add('imports','Importations américaines',state.importsOwned,SENSITIVE_CORRUPTION.imports.perMinute);
@@ -367,14 +390,14 @@ export const ANTHEM_MIN_REWARD=10;
  * The 3x multiplier takes over only when it exceeds that minimum;
  * at 20 communism/minute the multiplier becomes 4x, with +1 per
  * additional complete tranche of 20 communism/minute.
- * Preserve fractional points above the threshold.
+ * Round rewards to the nearest whole point, with halves rounded upwards.
  */
 export function getAnthemReward(state){
  const rate=getCommunismPerMinute(state);
  const multiplier=rate>=ANTHEM_BOOSTED_RATE_THRESHOLD
   ?ANTHEM_BOOSTED_REWARD_MULTIPLIER+Math.floor(rate/ANTHEM_BOOSTED_RATE_THRESHOLD)-1
   :ANTHEM_REWARD_MULTIPLIER;
- return Math.max(ANTHEM_MIN_REWARD,Math.min(1e100,Number.isFinite(rate)?rate*multiplier:0));
+ return Math.max(ANTHEM_MIN_REWARD,Math.round(Math.min(1e100,Number.isFinite(rate)?rate*multiplier:0)));
 }
 /** Five-year plans pay at least 500 points, or five current anthem bonuses. */
 export function getPlanCommunismReward(state){
@@ -459,7 +482,7 @@ export function getInfrastructureNeeds(state,grossPerSecond,owned){
   transport:Math.max(0,required.transport-(state.publicTransportLevel||0)),
   housing:Math.max(0,required.housing-(state.publicHousingLevel||0))
  };
- const pressure=Math.min(1.6,missing.services*.12+missing.transport*.10+missing.housing*.10);
+ const pressure=Math.min(.45,missing.services*.12+missing.transport*.10+missing.housing*.10);
  return {active:stage>0,required,missing,pressure,costPerSecond:cap(grossPerSecond*pressure)};
 }
 export function getPublicProgramCaps(state){
@@ -564,7 +587,7 @@ export function getStats(state, now = Date.now()) {
     : state.taxSteps >= RULES.taxInflationStep;
   return {
     cash: state.cash, totalEarned: state.totalEarned, publicBudget:state.publicBudget||0, publicTaxesCollected:state.publicTaxesCollected||0, publicSpent:state.publicSpent||0, publicProjects:publicProjectOffers(state), crisesPending:state.crisesPending||0, communism: state.communism, communismPerMinute: getCommunismPerMinute(state), corruption: state.corruption||0, corruptionPerMinute:corruptionPerMinute(state), corruptionBreakdown:getCorruptionBreakdown(state), commerceRevenuePerSecond:commerceRevenuePerSecond(state), clicks: state.clicks,
-    productionPerClick: production(state), manualProductionBonus: manualProductionBonus(state), taxesPerSecond: state.worldEconomyEnabled?0:taxes(state),
+    productionPerClick: production(state), publicPerClick:state.worldEconomyEnabled?production(state)*getTaxRate(state)/100*(1-corruptionTaxLeakage(state)):0, corruptionLoss:state.corruptionLoss||0, manualProductionBonus: manualProductionBonus(state), taxesPerSecond: state.worldEconomyEnabled?0:taxes(state),
     business: getBusinessEconomy(state),
     totalOwned: Object.values(state.owned).reduce((total, count) => total + count, 0),
     unlockedCount: ACTIVITIES.filter(item => item.unlock <= state.communism).length,
@@ -605,7 +628,7 @@ export function getActivity(state, id) {
   const cost = priceFor(item, index, state.owned[id], state.owned.radio);
   const unlocked = state.communism >= item.unlock;
   return { ...item, effects, owned: state.owned[id], cost, unlocked,
-    canBuy: unlocked && state.cash >= cost && state.owned[id] < RULES.maxOwned };
+    canBuy: unlocked && purchaseFunds(state) >= cost && state.owned[id] < RULES.maxOwned };
 }
 
 /**
@@ -626,7 +649,7 @@ export function quotePurchase(state, id, quantity = 1) {
   for (let count = 0; count < available; count += 1) {
     const cost = priceFor(entry.item, entry.index, state.owned[id] + count,
       state.owned.radio + (id === 'radio' ? count : 0));
-    if (cost > state.cash - result.cost) break;
+    if (cost > purchaseFunds(state) - result.cost) break;
     result.cost += cost;
     result.quantity += 1;
   }
@@ -640,7 +663,7 @@ export function quotePurchase(state, id, quantity = 1) {
 export function buyActivity(state, id, quantity = 1) {
   const quote = quotePurchase(state, id, quantity);
   if (!quote.ok) return { ok: false, reason: quote.reason, bought: 0, spent: 0 };
-  state.cash = Math.max(0, state.cash - quote.cost);
+  spendPurchaseFunds(state,quote.cost);
   for (let count = 0; count < quote.quantity; count += 1) {
     const { effects } = getActivity(state, id);
     state.counters.production = cap(state.counters.production + effects.production);
@@ -708,13 +731,13 @@ export function quoteActivityConversion(state,sourceId,targetId){
  // Only a positive difference is payable; no cash is ever refunded.
  const cost=Math.max(0,Math.round((target.cost-tradeInValue)*100)/100);
  return {ok:true,sourceId,targetId,cost,tradeInValue,targetPrice:target.cost,
-   available:state.cash>=cost,sourceCount:count,targetCount:target.owned};
+   available:purchaseFunds(state)>=cost,sourceCount:count,targetCount:target.owned};
 }
 export function convertActivity(state,sourceId,targetId){
  const quote=quoteActivityConversion(state,sourceId,targetId);
  if(!quote.ok)return quote;
  if(!quote.available)return {ok:false,reason:'funds',cost:quote.cost};
- state.cash=Math.max(0,state.cash-quote.cost);
+ spendPurchaseFunds(state,quote.cost);
  const field=specialConversionFields[conversionSourceType(sourceId)];
  if(field)state[field]--;
  else state.owned[sourceId]--;
@@ -725,7 +748,7 @@ export function convertActivity(state,sourceId,targetId){
 }
 
 /** Ideological establishments generate support, but each also causes ongoing
- * corruption; unlike public institutions they are bought with business cash.
+ * corruption; they are financed by the public budget.
  * Limited quantities and increasing costs prevent buying unlimited passive gain.
  */
 export const IDEOLOGY_INSTITUTIONS=Object.freeze({
@@ -744,7 +767,7 @@ export function getIdeologyInstitutionOffer(state,id){
  const count=Math.max(0,Math.min(definition.max,state[definition.field]||0));
  const cost=Math.ceil(definition.baseCost*definition.growth**count);
  const locked=!state.worldEconomyEnabled||state.communism<definition.unlock;
- return {...definition,count,cost,locked,available:!locked&&count<definition.max&&state.cash>=cost};
+ return {...definition,count,cost,locked,available:!locked&&count<definition.max&&purchaseFunds(state)>=cost};
 }
 export function buyIdeologyInstitution(state,id){
  const offer=getIdeologyInstitutionOffer(state,id);
@@ -753,7 +776,7 @@ export function buyIdeologyInstitution(state,id){
  if(offer.count>=offer.max)return {ok:false,reason:'limit'};
  if(offer.locked)return {ok:false,reason:'locked'};
  if(!offer.available)return {ok:false,reason:'funds'};
- state.cash=Math.max(0,state.cash-offer.cost);
+ spendPurchaseFunds(state,offer.cost);
  state[offer.field]=offer.count+1;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
  const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
@@ -765,12 +788,12 @@ export function getPropagandaOffer(state){
  const count=state.propagandaAgencies||0;
  const cost=Math.round(2500*Math.pow(1.35,count));
  return {count,cost,corruptionOnPurchase:SENSITIVE_CORRUPTION.propaganda.onPurchase,corruptionPerMinute:SENSITIVE_CORRUPTION.propaganda.perMinute,communismOnPurchase:SENSITIVE_CORRUPTION.propaganda.communismOnPurchase,
-   communismPerMinute:SENSITIVE_CORRUPTION.propaganda.communismPerMinute,available:state.worldEconomyEnabled&&count<1000&&state.communism>=40&&state.cash>=cost};
+   communismPerMinute:SENSITIVE_CORRUPTION.propaganda.communismPerMinute,available:state.worldEconomyEnabled&&count<1000&&state.communism>=40&&purchaseFunds(state)>=cost};
 }
 export function buyPropagandaAgency(state){
  const offer=getPropagandaOffer(state);
  if(!offer.available)return {ok:false,reason:state.communism<40?'locked':'funds'};
- state.cash-=offer.cost;
+ spendPurchaseFunds(state,offer.cost);
  state.propagandaAgencies++;
  state.corruption=Math.min(1e6,(state.corruption||0)+offer.corruptionOnPurchase);
  const communismGained=applyCommunismReward(state,offer.communismOnPurchase);
@@ -782,11 +805,18 @@ export function buyPropagandaAgency(state){
  * from the communism penalty. Audio playback is verified by the UI, never saved.
  */
 export function clickProduce(state,{anthemPlaying=false}={}) {
-  const earned = addMoney(state, production(state));
+  const gross=production(state);
+  let earned, taxCollected=0;
+  if(state.worldEconomyEnabled){
+    const tax=gross*getTaxRate(state)/100;
+    taxCollected=addPublicMoney(state,tax*(1-corruptionTaxLeakage(state)),true);
+    earned=addMoney(state,gross-tax)+taxCollected;
+    state.totalEarned=cap(state.totalEarned+taxCollected);
+  }else earned=addMoney(state,gross);
   const communismLost=state.worldEconomyEnabled&&!anthemPlaying?applyCommunismPenalty(state,STAKHANOV_COMMUNISM_COST):0;
   state.clicks = cap(state.clicks + 1, Number.MAX_SAFE_INTEGER);
   if(!state.worldEconomyEnabled)state.productionSteps = Math.min(RULES.productionInflationStep * RULES.maxInflation, state.productionSteps + 1);
-  return { ok: true, earned, communismLost };
+  return { ok: true, earned, taxCollected, gross, communismLost };
 }
 
 /** Sum historical per-second income, crossing at most 100 inflation boundaries. */
@@ -839,25 +869,25 @@ export function advance(state, now = Date.now()) {
         const finances=getBusinessEconomy(state);
         const runningBusiness=finances.owned>0;
         const untilCrisis=900-Math.floor((state.crisisRemainderMs||0)/1000);
-        const segment=runningBusiness?Math.min(remaining,Math.max(1,untilCrisis)):remaining;
+        const segment=Math.min(remaining,60,runningBusiness?Math.max(1,untilCrisis):remaining);
         result.earned+=addMoney(state,finances.netToTreasuryPerSecond*segment);
         const available=Math.max(0,RULES.maxNumber-state.publicBudget);
         const taxes=Math.min(cap(finances.taxesCollectedPerSecond*segment),available);
         state.publicBudget=cap(state.publicBudget+taxes);
         state.publicTaxesCollected=cap(state.publicTaxesCollected+taxes);
         result.taxesEarned+=taxes;
-        // Keeping an undersized public network running costs real money.
-        // Collected taxes cover it first; any deficit drains business cash.
-        // This is applied during offline progression as well.
+        state.totalEarned=cap(state.totalEarned+taxes);
+        const leakage=state.publicBudget*(-Math.expm1(-corruptionReserveLossRate(state)*segment/60));
+        state.publicBudget=Math.max(0,state.publicBudget-leakage);
+        state.corruptionLoss=cap((state.corruptionLoss||0)+leakage);
+        result.corruptionLoss=(result.corruptionLoss||0)+leakage;
+        // A public infrastructure bill never confiscates money already distributed to citizens.
         const infrastructureCost=cap(finances.infrastructure.costPerSecond*segment);
         const publicPaid=Math.min(state.publicBudget,infrastructureCost);
         state.publicBudget=Math.max(0,state.publicBudget-publicPaid);
-        const cashPaid=Math.min(state.cash,Math.max(0,infrastructureCost-publicPaid));
-        state.cash=Math.max(0,state.cash-cashPaid);
-        result.infrastructureCost=(result.infrastructureCost||0)+publicPaid+cashPaid;
-        result.infrastructureCashLoss=(result.infrastructureCashLoss||0)+cashPaid;
-        state.infrastructureCosts=cap((state.infrastructureCosts||0)+publicPaid+cashPaid);
-        state.infrastructureCashLoss=cap((state.infrastructureCashLoss||0)+cashPaid);
+        result.infrastructureCost=(result.infrastructureCost||0)+publicPaid;
+        result.infrastructureShortfall=(result.infrastructureShortfall||0)+Math.max(0,infrastructureCost-publicPaid);
+        state.infrastructureCosts=cap((state.infrastructureCosts||0)+publicPaid);
         state.automaticSeconds=cap(state.automaticSeconds+segment,Number.MAX_SAFE_INTEGER);
         const addedCorruption=corruptionPerMinute(state)*segment/60;
         if(addedCorruption!==0)state.corruption=Math.max(0,Math.min(1e6,(state.corruption||0)+addedCorruption));
@@ -909,7 +939,8 @@ export function startPlan(state, now = Date.now()) {
 export function claimPlan(state, now = Date.now()) {
   advance(state, now);
   if (state.plan.status !== 'ready') return { ok: false, reason: 'plan-not-ready', earned: 0 };
-  const earned = addMoney(state, planReward(state));
+  const earned = state.worldEconomyEnabled?addPublicMoney(state,planReward(state)):addMoney(state,planReward(state));
+  if(state.worldEconomyEnabled)state.totalEarned=cap(state.totalEarned+earned);
   const previousCommunism = state.communism;
   state.communism = cap(previousCommunism + getPlanCommunismReward(state));
   state.plan.completed = Math.min(RULES.maxOwned, state.plan.completed + 1);
@@ -1020,55 +1051,78 @@ const scenarios = [
 const diplomaticScenariosById = new Map(scenarios.map(scenario => [scenario.id, scenario]));
 const MINUTE_MS = 60_000;
 
+export const MAX_DIPLOMATIC_CRISES=3;
+function validCountry(id){return typeof id==='string'&&/^\d+$/.test(id)&&Number(id)<195;}
 function hydrateDiplomacy(raw) {
-  const activeId = diplomaticScenariosById.has(raw?.activeId) ? raw.activeId : null;
-  const lastId = diplomaticScenariosById.has(raw?.lastId) ? raw.lastId : null;
-  const nextAt = Number.isSafeInteger(raw?.nextAt) && raw.nextAt > 0 && raw.nextAt <= 8.64e15 ? raw.nextAt : 0;
-  return { activeId, lastId, nextAt: activeId ? 0 : nextAt };
+ const activeCrises=[];
+ if(Array.isArray(raw?.activeCrises)){
+  for(const entry of raw.activeCrises){
+   if(!diplomaticScenariosById.has(entry?.id)||!(validCountry(entry.countryId)||entry.countryId===null)||activeCrises.some(c=>c.countryId===entry.countryId))continue;
+   activeCrises.push({id:entry.id,countryId:entry.countryId});
+   if(activeCrises.length>=MAX_DIPLOMATIC_CRISES)break;
+  }
+ }
+ const activeId=diplomaticScenariosById.has(raw?.activeId)?raw.activeId:null;
+ // Legacy single crisis has no country. Assign it on the next world update.
+ if(!activeCrises.length&&activeId)activeCrises.push({id:activeId,countryId:null});
+ const lastId=diplomaticScenariosById.has(raw?.lastId)?raw.lastId:null;
+ const nextAt=Number.isSafeInteger(raw?.nextAt)&&raw.nextAt>0&&raw.nextAt<=MAX_TIME?raw.nextAt:0;
+ return {activeCrises,lastId,nextAt};
 }
-
-function schedule(diplomacy, now, random) {
-  const [min, max] = diplomacy.lastId ? [20, 40] : [8, 15];
-  diplomacy.nextAt = now + Math.round((min + random() * (max - min)) * MINUTE_MS);
+function activeDiplomaticEntries(state){
+ const d=state.diplomacy;
+ if(!d)return [];
+ return d.activeCrises?.length?d.activeCrises:(diplomaticScenariosById.has(d.activeId)?[{id:d.activeId,countryId:null}]:[]);
 }
-
-// Only the tab that owns the save rolls events. An overdue event opens on
-// return, so its corruption does not apply to time before it was announced.
-export function advanceDiplomacy(state, partners, complete, now = Date.now(), random = Math.random) {
-  const diplomacy = state.diplomacy;
-  if (!partners || diplomacy.activeId) return false;
-  if (!diplomacy.nextAt) schedule(diplomacy, now, random);
-  if (now < diplomacy.nextAt) return false;
-
-  const stage = complete ? 'complete' : partners >= 30 ? 'network' : 'first';
-  const eligible = scenarios.filter(scenario => scenario.stage === stage && scenario.id !== diplomacy.lastId);
-  diplomacy.activeId = eligible[Math.floor(random() * eligible.length)].id;
-  diplomacy.nextAt = 0;
-  return true;
+function schedule(diplomacy,now,random){
+ const [min,max]=diplomacy.lastId||diplomacy.activeCrises?.length?[20,40]:[8,15];
+ diplomacy.nextAt=now+Math.round((min+random()*(max-min))*MINUTE_MS);
 }
-
-export function getDiplomaticCrisis(state) {
-  const scenario = diplomaticScenariosById.get(state.diplomacy?.activeId);
-  if (!scenario) return null;
-
-  const requirements = scenario.requirements.map(([item, level]) => {
-    const institution = institutionNames.get(item);
-    const current = (institution ? state[item] : state.owned[item]) ?? 0;
-    return { item, level, current, name: institution ?? BY_ID.get(item)?.item.name };
+// Only the owning tab rolls events. No backlog or retroactive corruption.
+export function advanceDiplomacy(state,partners,complete,now=Date.now(),random=Math.random){
+ const countries=Array.isArray(partners)?[...new Set(partners.filter(validCountry))]:Array.from({length:Math.min(195,Math.max(0,partners||0))},(_,i)=>String(i));
+ const diplomacy=state.diplomacy;
+ diplomacy.activeCrises=activeDiplomaticEntries(state);
+ delete diplomacy.activeId;
+ if(!countries.length)return false;
+ for(const entry of diplomacy.activeCrises)if(entry.countryId===null)entry.countryId=countries.find(id=>!diplomacy.activeCrises.some(c=>c.countryId===id))??null;
+ const available=countries.filter(id=>!diplomacy.activeCrises.some(c=>c.countryId===id));
+ if(!available.length||diplomacy.activeCrises.length>=MAX_DIPLOMATIC_CRISES)return false;
+ if(!diplomacy.nextAt)schedule(diplomacy,now,random);
+ if(now<diplomacy.nextAt)return false;
+ const stage=complete?'complete':countries.length>=30?'network':'first';
+ let eligible=scenarios.filter(s=>s.stage===stage&&s.id!==diplomacy.lastId&&!diplomacy.activeCrises.some(c=>c.id===s.id));
+ if(!eligible.length)eligible=scenarios.filter(s=>s.stage===stage);
+ const scenario=eligible[Math.min(eligible.length-1,Math.floor(random()*eligible.length))];
+ const countryId=available[Math.min(available.length-1,Math.floor(random()*available.length))];
+ diplomacy.activeCrises.push({id:scenario.id,countryId});
+ diplomacy.lastId=scenario.id;
+ schedule(diplomacy,now,random);
+ return true;
+}
+export function getDiplomaticCrises(state){
+ return activeDiplomaticEntries(state).flatMap(entry=>{
+  const scenario=diplomaticScenariosById.get(entry.id);
+  if(!scenario)return [];
+  const requirements=scenario.requirements.map(([item,level])=>{
+   const institution=institutionNames.get(item);
+   const current=(institution?state[item]:state.owned[item])??0;
+   return {item,level,current,name:institution??BY_ID.get(item)?.item.name};
   });
-  return { ...scenario, requirements, ready: requirements.every(item => item.current >= item.level) };
+  return [{...scenario,countryId:entry.countryId,key:scenario.id+':'+(entry.countryId??'legacy'),requirements,ready:requirements.every(item=>item.current>=item.level)}];
+ });
 }
-
-export function resolveDiplomaticCrisis(state, now = Date.now(), random = Math.random) {
-  const crisis = getDiplomaticCrisis(state);
-  if (!crisis?.ready) return false;
-
-  state.diplomacy.activeId = null;
-  state.diplomacy.lastId = crisis.id;
-  schedule(state.diplomacy, now, random);
-  return true;
+export function getDiplomaticCrisis(state){return getDiplomaticCrises(state)[0]??null;}
+export function resolveDiplomaticCrisis(state,now=Date.now(),random=Math.random,key){
+ const crises=getDiplomaticCrises(state);
+ const crisis=key?crises.find(c=>c.key===key):crises[0];
+ if(!crisis?.ready)return false;
+ state.diplomacy.activeCrises=activeDiplomaticEntries(state).filter(c=>!(c.id===crisis.id&&c.countryId===crisis.countryId));
+ delete state.diplomacy.activeId;
+ state.diplomacy.lastId=crisis.id;
+ if(!state.diplomacy.nextAt||state.diplomacy.nextAt<now)schedule(state.diplomacy,now,random);
+ return true;
 }
-
 
 /** Informational milestones; they do not change balance or grant hidden rewards. */
 export function getGoals(state) {
@@ -1086,7 +1140,7 @@ export function getGoals(state) {
 
 /** Global economy: every owned enterprise pays once per minute.
  * Its turnover is divided between taxes and retained commercial profits.
- * 60% of post-tax profit is redistributed to the player's treasury.
+ * Post-tax profit is distributed to citizens; only public funds are spendable.
  */
 // Rebalance the old minute revenues to one quarter per minute.
 // A shop now pays each second, but each payment is deliberately small.
@@ -1101,8 +1155,16 @@ const BUSINESS_TYPES=Object.freeze({
  corn:[12500,9],'virgin-lands':[16000,12],cinema:[18500,23],
  'us-imports':[5400,40],
 });
-export const TAX_POLICIES=Object.freeze({social:10,balanced:30,solidarity:50});
+export const TAX_POLICIES=Object.freeze({social:30,balanced:50,solidarity:70});
 export const TAX_POLICY_LABELS=Object.freeze({social:'Fiscalité allégée',balanced:'Fiscalité équilibrée',solidarity:'Fiscalité solidaire'});
+const validCustomTaxRate=rate=>Number.isInteger(rate)&&rate>=0&&rate<=100;
+export function getTaxRate(state){
+ return state.taxPolicy==='custom'&&validCustomTaxRate(state.customTaxRate)?state.customTaxRate:(TAX_POLICIES[state.taxPolicy]??TAX_POLICIES.social);
+}
+export function setCustomTaxRate(state,rate){
+ if(!validCustomTaxRate(rate))return false;
+ state.customTaxRate=rate;state.taxPolicy='custom';return true;
+}
 export function setTaxPolicy(state,policy){
  if(!Object.prototype.hasOwnProperty.call(TAX_POLICIES,policy))return false;
  state.taxPolicy=policy;return true;
@@ -1110,8 +1172,10 @@ export function setTaxPolicy(state,policy){
 export function activityBusinessRate(state,id){
  const definition=BUSINESS_TYPES[id];
  if(!definition)return null;
- const rate=TAX_POLICIES[state.taxPolicy]??TAX_POLICIES.balanced;
- const grossPerSecond=definition[0]*BUSINESS_REBALANCE/60;
+ const rate=getTaxRate(state);
+ const bilateralTradeBonus=1+Math.min(0.15,(state.bilateralAgreements||0)*0.01);
+ const transportBonus=1+Math.min(.18,(state.publicTransportLevel||0)*.015)+Math.min(.03,Math.max(0,(state.publicTransportLevel||0)-12)*.005);
+ const grossPerSecond=definition[0]*BUSINESS_REBALANCE/60*bilateralTradeBonus*transportBonus;
  return {grossPerSecond,taxRate:rate,
  taxesPerSecond:grossPerSecond*rate/100,
  treasuryPerSecond:grossPerSecond*(1-rate/100),
@@ -1140,14 +1204,12 @@ export function getBusinessEconomy(state){
   treasury+=rate.treasuryPerSecond*state.importsOwned;
   owned+=state.importsOwned;
  }
- const leakage=Math.min(35,Math.floor((state.corruption||0)/25))/100;
+ const leakage=corruptionTaxLeakage(state);
  const administrationEfficiency=1+Math.min(0.20,(state.bureaucracyOffices||0)*0.02)+Math.min(.30,(state.publicServicesLevel||0)*.03)+Math.min(.06,Math.max(0,(state.publicServicesLevel||0)-10)*.01);
- const bilateralTradeBonus=1+Math.min(0.15,(state.bilateralAgreements||0)*0.01);
  const housingProtection=Math.min(.05,(state.publicHousingLevel||0)*.005)+Math.min(.012,Math.max(0,(state.publicHousingLevel||0)-10)*.002);
  const crisisLoss=Math.max(.038,.10-housingProtection);
- const collected=taxes*(1-leakage)*administrationEfficiency*(1-crisisLoss*Math.min(3,state.crisesPending||0))*(1-.04*Math.min(3,state.publicNeedsPending||0));
- const transportBonus=1+Math.min(.18,(state.publicTransportLevel||0)*.015)+Math.min(.03,Math.max(0,(state.publicTransportLevel||0)-12)*.005);
- const businessIncome=treasury*bilateralTradeBonus*transportBonus;
+ const collected=taxes*Math.min(1,(1-leakage)*administrationEfficiency*(1-crisisLoss*Math.min(3,state.crisesPending||0))*(1-.04*Math.min(3,state.publicNeedsPending||0)));
+ const businessIncome=treasury;
  const infrastructure=getInfrastructureNeeds(state,gross,owned);
  return {grossPerSecond:cap(gross),infrastructure,taxesPerSecond:cap(taxes),
  taxesCollectedPerSecond:cap(collected),businessIncomePerSecond:cap(businessIncome),
@@ -1156,6 +1218,6 @@ export function getBusinessEconomy(state){
  taxesCollectedPerMinute:cap(collected*60),
  businessIncomePerMinute:cap(businessIncome*60),
  netToTreasuryPerMinute:cap(businessIncome*60),
- taxPolicy:state.taxPolicy||'balanced',owned,
+ taxPolicy:state.taxPolicy||'social',taxRate:getTaxRate(state),owned,
  secondsUntilPayout:(1000-(state.secondRemainderMs||0))/1000};
 }

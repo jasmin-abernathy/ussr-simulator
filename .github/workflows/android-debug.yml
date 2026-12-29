@@ -72,6 +72,10 @@ jobs:
             cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
           done
           rm -f "$res/mipmap-anydpi-v26/ic_launcher.xml" "$res/mipmap-anydpi-v26/ic_launcher_round.xml"
+      - name: Embed installed version for update checks
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: node -e 'require("fs").writeFileSync("web/native-version.json",JSON.stringify({versionCode:Number(process.env.BUILD_NUMBER)}))'
       - name: Sync packaged web assets
         run: npx cap sync android
       - name: Set Android version

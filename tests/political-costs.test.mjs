@@ -9,7 +9,7 @@ import {
  getBureaucracyOffer,getBilateralOffer,getUSImportOffer
 } from '../web/runtime-anthem-v15/world.js';
 const NOW=1700000000000;
-const fresh=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.cash=1e12;s.communism=5000;return s;};
+const fresh=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.publicBudget=1e12;s.communism=5000;return s;};
 const origin=()=>{const w=createWorld();assert.equal(chooseCountry(w,'0').ok,true);return w;};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
 test('dubious and ordinary shops award their quoted positive communism on purchase',()=>{

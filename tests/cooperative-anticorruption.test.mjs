@@ -9,7 +9,7 @@ import {
 } from '../web/runtime-anthem-v15/engine.js';
 const NOW=1700000000000;
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual} vs ${expected}`);
-const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=5000;s.cash=1e10;return s;};
+const world=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=5000;s.publicBudget=1e10;return s;};
 test('grocery card is renamed without changing its ID, price or save compatibility',()=>{
  const grocery=ACTIVITIES.find(activity=>activity.id==='grocery');
  assert.equal(grocery.name,'Épicerie coopérative');

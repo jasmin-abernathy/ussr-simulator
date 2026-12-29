@@ -17,29 +17,24 @@ test('early activity does not incur infrastructure fees while small economies re
  assert.ok(needs.costPerSecond>0);
  assert.ok(Object.values(needs.missing).some(n=>n>0));
 });
-test('unfunded public minimum drains public taxes and then real commercial cash, even offline',()=>{
+test('unfunded public infrastructure drains the public fund, not distributed citizen income',()=>{
  const s=growing(),finances=getBusinessEconomy(s);
  assert.ok(finances.infrastructure.costPerSecond>finances.taxesCollectedPerSecond);
- const expectedCashChange=finances.netToTreasuryPerSecond-(finances.infrastructure.costPerSecond-finances.taxesCollectedPerSecond);
  const initial=s.cash;
  const tick=advance(s,NOW+1000);
- assert.ok(tick.infrastructureCashLoss>0);
- close(s.cash,initial+expectedCashChange);
+ assert.ok(tick.infrastructureShortfall>0);
+ close(s.cash,initial+finances.businessIncomePerSecond);
  assert.equal(s.publicBudget,0);
- assert.ok(s.infrastructureCosts>0);
- const saved=exportState(s,NOW+1000);
- const restored=hydrateState(saved,NOW+11000);
- assert.ok(restored.infrastructureCashLoss>=s.infrastructureCashLoss);
- assert.ok(restored.infrastructureCosts>=s.infrastructureCosts);
- assert.ok(restored.cash<s.cash+10*finances.netToTreasuryPerSecond);
+ const restored=hydrateState(exportState(s,NOW+1000),NOW+11000);
+ assert.ok(restored.cash>s.cash);
+ assert.equal(restored.infrastructureCashLoss,0);
 });
-test('seriously neglected infrastructure can make overall cash balance decline',()=>{
- const s=growing();s.owned.matches=200;s.publicBudget=0;
- const before=s.cash;
+test('high taxation can fund neglected infrastructure and still build the public reserve',()=>{
+ const s=growing();s.owned.matches=200;s.taxPolicy='solidarity';
  const finances=getBusinessEconomy(s);
- assert.ok(finances.infrastructure.costPerSecond>finances.taxesCollectedPerSecond+finances.businessIncomePerSecond);
+ assert.ok(finances.infrastructure.costPerSecond<finances.taxesCollectedPerSecond);
  advance(s,NOW+1000);
- assert.ok(s.cash<before);
+ assert.ok(s.publicBudget>0);
 });
 test('funding the required public levels removes the deficit without removing existing bonuses',()=>{
  const s=growing(),before=getBusinessEconomy(s).infrastructure;
@@ -77,5 +72,5 @@ test('infrastructure warning and minimum per-project levels appear in public UI'
  assert.match(html,/id="public-infrastructure-status"/);
  assert.match(app,/infrastructure\.required\[name\]/);
  assert.match(app,/minimum requis/);
- assert.match(app,/Risque de perte de trésorerie/);
+ assert.match(app,/Déficit public/);
 });

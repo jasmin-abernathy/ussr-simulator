@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-27-world-balance-1';
+import { EN } from './translations-en.js?v=2026-12-29-public-funding-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",
@@ -343,8 +343,8 @@ const PATTERN_ROWS = [
     "⚠ Insufficient infrastructure: emergency maintenance −{0}/s from public funds. {1}"
   ],
   [
-    "Risque de perte de trésorerie : −{0}/s après épuisement de la caisse.",
-    "Risk of treasury loss: −{0}/s once public funds run out."
+    "Déficit public : {0}/s après épuisement de la caisse.",
+    "Public deficit: {0}/s once public funds run out."
   ],
   [
     "⚠ {0} difficultés en cours · les services publics ont besoin de soutien.",
@@ -447,12 +447,12 @@ const PATTERN_ROWS = [
     "≈ {0}/s for public funds"
   ],
   [
-    "{0} entreprises · recettes après impôt en trésorerie et taxes dans la caisse publique chaque seconde.",
-    "{0} businesses · after-tax income to the treasury and taxes to public funds every second."
+    "{0} entreprises · les bénéfices sont versés aux citoyens et les taxes financent tes achats chaque seconde.",
+    "{0} businesses · profits go to citizens and taxes fund your purchases every second."
   ],
   [
-    "{0} entreprise · recettes après impôt en trésorerie et taxes dans la caisse publique chaque seconde.",
-    "{0} business · after-tax income to the treasury and taxes to public funds every second."
+    "{0} entreprise · les bénéfices sont versés aux citoyens et les taxes financent tes achats chaque seconde.",
+    "{0} business · profits go to citizens and taxes fund your purchases every second."
   ],
   [
     "{0} clics · {1} roubles produits · {2} plans terminés",
@@ -534,6 +534,7 @@ const PATTERN_ROWS = [
     "Politique appliquée : {0}",
     "Policy applied: {0}"
   ],
+  ["Taux personnalisé appliqué : {0} %", "Custom tax rate applied: {0}%"],
   [
     "Camaraderie renforcée : +{0} communisme !",
     "Camaraderie strengthened: +{0} communism!"

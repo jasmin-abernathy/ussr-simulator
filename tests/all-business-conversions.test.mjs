@@ -8,7 +8,7 @@ import {
 } from '../web/runtime-anthem-v15/engine.js';
 import {createWorld,chooseCountry,buyUSImports,convertUSImports} from '../web/runtime-anthem-v15/world.js';
 const NOW=1700000000000;
-const state=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=5000;s.cash=1e9;return s;};
+const state=()=>{const s=createState(NOW);s.worldEconomyEnabled=true;s.communism=5000;s.publicBudget=1e9;return s;};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
 
 test('all 22 standard businesses can become all 21 other activity types',()=>{
@@ -24,7 +24,7 @@ test('all 22 standard businesses can become all 21 other activity types',()=>{
 });
 test('a Petit commerce converts into a Brasserie at the price difference',()=>{
  const s=state();assert.equal(buyActivity(s,'trading').ok,true);
- const initialCash=s.cash,previousCommunism=s.communism,priorCorruption=s.corruption;
+ const initialCash=s.publicBudget,previousCommunism=s.communism,priorCorruption=s.corruption;
  const quote=quoteActivityConversion(s,'trading','beer');
  assert.equal(quote.ok,true);
  assert.equal(quote.available,true);
@@ -34,7 +34,7 @@ test('a Petit commerce converts into a Brasserie at the price difference',()=>{
  assert.equal(converted.ok,true);
  assert.equal(s.owned.trading,0);
  assert.equal(s.owned.beer,1);
- close(s.cash,initialCash-quote.cost);
+ close(s.publicBudget,initialCash-quote.cost);
  close(s.communism,previousCommunism);
  close(s.corruption,priorCorruption);
  const loaded=hydrateState(exportState(s,NOW),NOW);
@@ -43,13 +43,13 @@ test('a Petit commerce converts into a Brasserie at the price difference',()=>{
 });
 test('conversions require unlocked targets; shortages and invalid targets leave ownership intact',()=>{
  const s=state();s.communism=10;
- s.cash=10000;
+ s.publicBudget=10000;
  assert.equal(buyActivity(s,'trading').ok,false);
  s.communism=5000;
  assert.equal(buyActivity(s,'trading').ok,true);
  s.communism=9;
  assert.equal(quoteActivityConversion(s,'trading','beer').reason,'locked');
- s.communism=5000;s.cash=0;
+ s.communism=5000;s.publicBudget=0;
  const quote=quoteActivityConversion(s,'trading','candy');
  assert.equal(quote.ok,true);
  assert.equal(quote.available,false);
@@ -60,12 +60,12 @@ test('conversions require unlocked targets; shortages and invalid targets leave 
  assert.equal(s.owned.candy,0);
 });
 test('every standard activity can be converted back to an unlocked workshop without cash refunds',()=>{
- const s=state();s.owned.beer=1;s.owned.matches=0;s.cash=0;
+ const s=state();s.owned.beer=1;s.owned.matches=0;s.publicBudget=0;
  const quote=quoteActivityConversion(s,'beer','matches');
  assert.equal(quote.ok,true);
  assert.equal(quote.cost,0);
  assert.equal(convertActivity(s,'beer','matches').ok,true);
- assert.equal(s.cash,0);
+ assert.equal(s.publicBudget,0);
  assert.equal(s.owned.beer,0);
  assert.equal(s.owned.matches,1);
 });
