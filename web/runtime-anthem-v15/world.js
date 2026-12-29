@@ -1,5 +1,5 @@
-import {getAnthemReward,applyCommunismReward,SENSITIVE_CORRUPTION,purchaseFunds,spendPurchaseFunds} from './engine.js?v=2026-12-29-public-funding-1';
-export {getAnthemReward,ANTHEM_REWARD_MULTIPLIER,ANTHEM_BOOSTED_REWARD_MULTIPLIER,ANTHEM_BOOSTED_RATE_THRESHOLD,ANTHEM_MIN_REWARD} from './engine.js?v=2026-12-29-public-funding-1';
+import {getAnthemReward,applyCommunismReward,SENSITIVE_CORRUPTION,purchaseFunds,spendPurchaseFunds} from './engine.js?v=2026-12-29-corruption-cap-1';
+export {getAnthemReward,ANTHEM_REWARD_MULTIPLIER,ANTHEM_BOOSTED_REWARD_MULTIPLIER,ANTHEM_BOOSTED_RATE_THRESHOLD,ANTHEM_MIN_REWARD} from './engine.js?v=2026-12-29-corruption-cap-1';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
 // Independent cooperative-world expansion, not part of the 2016 historical engine.

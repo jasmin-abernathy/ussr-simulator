@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-29-native-updates-1';
+import { EN } from './translations-en.js?v=2026-12-29-corruption-cap-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",

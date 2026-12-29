@@ -58,7 +58,7 @@ test('higher fiscal rates redistribute more of the same Stakhanovist gross rewar
  const higherTax=getStats(s).publicPerClick;
  assert.ok(lowerTax<higherTax);
  close(lowerTax,getBusinessEconomy(s).grossPerSecond*2*.3);
- close(higherTax,getBusinessEconomy(s).grossPerSecond*2*.7);
+ close(higherTax,getBusinessEconomy(s).grossPerSecond*2*.9);
 });
 test('legacy non-world engine retains its original click behaviour',()=>{
  const s=createState(NOW);s.communism=2;
