@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-29-public-funding-1';
+const APP_VERSION='2026-12-29-version-alert-1';
 import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-public-funding-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
@@ -8,7 +8,7 @@ import {
   advanceDiplomacy, getDiplomaticCrises, resolveDiplomaticCrisis, corruptionReserveLossRate, purchaseFunds,
 } from './engine.js?v=2026-12-29-public-funding-1';
 import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-29-public-funding-1';
-import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-public-funding-1';
+import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-version-alert-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
 
 await initializeLanguage();
@@ -1696,13 +1696,13 @@ async function refreshUpdateNotice(){
  checkingUpdate=true;
  try{
   const result=await checkUpdateNotice({native:document.documentElement.dataset.nativeApp==='true',storage:localStorage});
-  if(!result)return;
   const panel=$('update-notice');
+  if(!result){panel.hidden=true;$('update-notice-action').removeAttribute('href');return;}
   setText($('update-notice-title'),'Nouvelle version disponible');
   $('update-notice-message').textContent=(result.message?.[language]||result.message?.fr||t('Une mise à jour du jeu a été publiée sur GitHub.'))+(result.version?' · '+result.version:'');
   const action=$('update-notice-action');
   action.href=result.url;
-  setText(action,result.native?'Télécharger la mise à jour Android':'Afficher les nouveautés');
+  setText(action,'Télécharger la mise à jour Android');
   $('update-notice-dismiss').onclick=()=>{try{localStorage.setItem('cws:dismissed-update:'+result.id,'1');}catch{}panel.hidden=true;};
   panel.hidden=false;
  }catch{}finally{checkingUpdate=false;}

@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - 'web/**'
+      - '!web/update-news.json'
       - 'package*.json'
       - 'scripts/**'
       - 'tests/**'

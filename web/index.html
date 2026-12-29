@@ -24,7 +24,7 @@
       document.title = `${t('Télécharger le jeu sur Android')} · Communist World Simulator`;
       document.querySelector('[data-back-to-game]').href = `./?lang=${language}`;
     } else {
-      await import('./runtime-anthem-v15/app.js?v=2026-12-29-public-funding-1');
+      await import('./runtime-anthem-v15/app.js?v=2026-12-29-version-alert-1');
     }
   </script>
 <script>
@@ -110,7 +110,7 @@
   <aside id="update-notice" class="public-budget-panel" role="status" aria-label="Notification de mise à jour" hidden>
     <strong id="update-notice-title">Nouvelle version disponible</strong>
     <p id="update-notice-message"></p>
-    <div><a id="update-notice-action" class="primary-button" target="_blank" rel="noopener noreferrer">Afficher les nouveautés</a>
+    <div><a id="update-notice-action" class="primary-button" target="_blank" rel="noopener noreferrer">Télécharger la mise à jour Android</a>
     <button id="update-notice-dismiss" type="button" class="secondary-button">Fermer la notification</button></div>
   </aside>
   <div class="top-download web-only">
