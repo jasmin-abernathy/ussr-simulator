@@ -11,7 +11,7 @@ import {
 } from '../web/runtime-anthem-v15/engine.js';
 import {
  createWorld,chooseCountry,getVisibleCountries,getUSImportOffer,buyUSImports,getBureaucracyOffer,buyBureaucracy,
- getBilateralOffer,buyBilateralAgreement,cooperate,COUNTRIES,USA_COUNTRY_ID,rewardAnthem
+ getBilateralOffer,buyBilateralAgreement,cooperate,COUNTRIES,USA_COUNTRY_ID,rewardAnthem,ensureWaveCommunismAnchor,getCooperation
 } from '../web/runtime-anthem-v15/world.js';
 import {translate} from '../web/runtime-anthem-v15/i18n.js';
 const NOW=1700000000000;
@@ -108,6 +108,9 @@ test('international cooperation removes corruption from the former capitalist pa
  assert.ok(cooperate(w,s,first).ok);checkSources(s,0);
  assert.ok(buyUSImports(w,s).ok);checkSources(s,.15);
  w.partners=COUNTRIES.filter(c=>c.id!==w.origin&&c.id!==USA_COUNTRY_ID).map(c=>c.id);
+ assert.equal(ensureWaveCommunismAnchor(w,s),true);
+ assert.equal(cooperate(w,s,USA_COUNTRY_ID).reason,'locked');
+ s.communism=getCooperation(w,s,USA_COUNTRY_ID).threshold;
  assert.ok(cooperate(w,s,USA_COUNTRY_ID).ok);checkSources(s,0);
  assert.equal(getUSImportOffer(w,s).corruptionOnPurchase,0);
  assert.ok(buyUSImports(w,s).ok);checkSources(s,0);
