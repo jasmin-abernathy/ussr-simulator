@@ -1,4 +1,4 @@
-import {getAnthemReward,applyCommunismReward,SENSITIVE_CORRUPTION,purchaseFunds,spendPurchaseFunds} from './engine.js?v=2026-12-29-economy-balance-2';
+import {getAnthemReward,applyCommunismReward,SENSITIVE_CORRUPTION,purchaseFunds,spendPurchaseFunds,getCommunismPerMinute,getPlanCommunismReward,getBusinessEconomy} from './engine.js?v=2026-12-29-economy-balance-2';
 export {getAnthemReward,ANTHEM_REWARD_MULTIPLIER,ANTHEM_BOOSTED_REWARD_MULTIPLIER,ANTHEM_BOOSTED_RATE_THRESHOLD,ANTHEM_MIN_REWARD} from './engine.js?v=2026-12-29-economy-balance-2';
 import {COUNTRY_GEOGRAPHY} from './world-geography.js?v=2026-11-27-anthem-scaled-1';
 import {ADDITIONAL_COUNTRIES,ADDITIONAL_COUNTRY_DATA} from './world-expansion.js?v=2026-11-27-anthem-scaled-1';
@@ -88,6 +88,12 @@ export function rankCountriesByDifficulty(countries) {
  */
 export const WORLD_WAVE_SIZE=30;
 const WAVE_COUNT=Math.ceil(COUNTRIES.length/WORLD_WAVE_SIZE);
+const MAX_COOPERATION_VALUE=1e100;
+export const COOPERATION_PACE_START=5;
+export const COOPERATION_MINUTES_PER_WAVE=90;
+const politicalScale=wave=>2*wave;
+const priceScale=wave=>2*wave**2;
+const bounded=value=>Math.min(MAX_COOPERATION_VALUE,Math.ceil(value));
 const waveCache=new Map();
 function greatCircleKm(a,b){
  const radians=Math.PI/180;
@@ -119,9 +125,8 @@ function getCampaign(origin){
   waves.push(current);
   for(const c of current)byWave.set(c.id,waves.length);
  }
- // Political requirements are doubled and each wave starts above the
- // previous wave's highest requirement, regardless of purchase order.
- const waveBasePeaks=waves.map(wave=>Math.max(0,...wave.filter(c=>c.id!==origin).map(c=>2*getPoliticalDifficulty(c).threshold)));
+ // Each wave adds the previous wave's peak and a progressively larger base.
+ const waveBasePeaks=waves.map((wave,i)=>Math.max(0,...wave.filter(c=>c.id!==origin).map(c=>politicalScale(i+1)*getPoliticalDifficulty(c).threshold)));
  const result={order:Object.freeze(order),waves:Object.freeze(waves),byWave,waveBasePeaks};
  waveCache.set(origin,result);
  return result;
@@ -159,7 +164,7 @@ export function getVisibleCountries(world){
  return ordered.filter(c=>isCountryVisible(world,c.id));
 }
 export const MILESTONES=Object.freeze([[5,"Premier collectif créé : chaque geste compte !"],[25,"La solidarité s'organise : garde le cap !"],[100,"Ton économie coopérative trouve son élan !"],[250,"Les premières initiatives commencent à transformer le quotidien !"],[500,"De nouveaux possibles s'ouvrent à toi !"],[1000,"La coopération traverse les frontières !"],[2500,"Les solidarités se renforcent sur plusieurs continents !"],[5000,"Ton projet commun prend une dimension internationale !"],[10000,"Une fédération de coopérations se dessine. Bravo !"],[25000,"Les solidarités se multiplient : un autre monde se construit !"],[50000,"De pays en pays, les initiatives convergent !"]].map(([threshold,message])=>({threshold,message})));
-export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[],cooperationPrices:{},waveCommunismAnchors:{}});
+export const createWorld=()=>({version:1,origin:null,partners:[],celebrated:[],usImports:0,bilateral:[],cooperationPrices:{},waveCommunismAnchors:{},cooperationPace:null});
 export function hydrateWorld(raw){
   const w=createWorld();
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.version!==1)return w;
@@ -168,7 +173,7 @@ export function hydrateWorld(raw){
   if(raw.cooperationPrices&&typeof raw.cooperationPrices==='object'){
     for(const id of w.partners){
       const price=raw.cooperationPrices[id];
-      if(Number.isSafeInteger(price)&&price>0)w.cooperationPrices[id]=price;
+      if(Number.isFinite(price)&&Number.isInteger(price)&&price>0&&price<=MAX_COOPERATION_VALUE)w.cooperationPrices[id]=price;
     }
   }
   if(raw.waveCommunismAnchors&&typeof raw.waveCommunismAnchors==='object'){
@@ -176,6 +181,12 @@ export function hydrateWorld(raw){
       const anchor=raw.waveCommunismAnchors[wave];
       if(Number.isFinite(anchor)&&anchor>=0)w.waveCommunismAnchors[wave]=anchor;
     }
+  }
+  const pace=raw.cooperationPace;
+  if(pace&&pace.partners===w.partners.length&&pace.partners>=COOPERATION_PACE_START&&
+     Number.isFinite(pace.politicalFloor)&&pace.politicalFloor>=0&&pace.politicalFloor<=MAX_COOPERATION_VALUE&&
+     Number.isFinite(pace.fundingFloor)&&pace.fundingFloor>=0&&pace.fundingFloor<=MAX_COOPERATION_VALUE){
+    w.cooperationPace={partners:pace.partners,politicalFloor:pace.politicalFloor,fundingFloor:pace.fundingFloor};
   }
   if(Number.isSafeInteger(raw.usImports)&&raw.usImports>=0&&raw.usImports<=10000)w.usImports=raw.usImports;
   if(Array.isArray(raw.bilateral))w.bilateral=[...new Set(raw.bilateral.filter(id=>typeof id==='string'&&byId.has(id)&&id!==w.origin&&!w.partners.includes(id)))];
@@ -199,11 +210,27 @@ const solidarityDiscount=state=>Math.min(.40,(state.internationalAidLevel||0)*.0
  * Also migrates an already-unlocked wave in an existing save exactly once. */
 export function ensureWaveCommunismAnchor(w,state){
  const wave=getWorldStage(w);
- if(wave<2||wave>WAVE_COUNT)return false;
+ if(wave<1||wave>WAVE_COUNT)return false;
+ let changed=false;
  const anchors=(w.waveCommunismAnchors??={});
- if(Number.isFinite(anchors[wave]))return false;
- anchors[wave]=Math.max(0,Number(state.communism)||0);
- return true;
+ if(wave>=2&&!Number.isFinite(anchors[wave])){
+  anchors[wave]=Math.max(0,Number(state.communism)||0);
+  changed=true;
+ }
+ // Let the first five partners teach the mechanics. Thereafter, each new
+ // cooperation freezes a fresh target, including a one-time migration of
+ // older saves. Stockpiled communism cannot clear the whole wave at once.
+ const partners=w.partners.length;
+ if(partners>=COOPERATION_PACE_START&&w.cooperationPace?.partners!==partners){
+  const gap=Math.max(COOPERATION_MINUTES_PER_WAVE*wave*getCommunismPerMinute(state),
+    2*wave*getPlanCommunismReward(state));
+  const gross=state.worldEconomyEnabled?getBusinessEconomy(state).grossPerSecond:0;
+  // Reference 45% of gross turnover, independent of the selected tax policy.
+  w.cooperationPace={partners,politicalFloor:bounded(Math.max(0,state.communism)+gap),
+    fundingFloor:bounded(gross*.45*3600*wave)};
+  changed=true;
+ }
+ return changed;
 }
 function waveThresholdOffset(w,id){
  const campaign=getCampaign(w.origin),targetWave=campaign?.byWave.get(id);
@@ -211,20 +238,20 @@ function waveThresholdOffset(w,id){
  let offset=0;
  for(let wave=1;wave<=targetWave;wave++){
   offset=Math.max(offset,w.waveCommunismAnchors?.[wave]??0);
-  if(wave<targetWave)offset+=campaign.waveBasePeaks[wave-1];
+  if(wave<targetWave)offset=bounded(offset+campaign.waveBasePeaks[wave-1]);
  }
  return offset;
 }
 /** Use the highest amount actually paid, never the last purchase. Reconstruct
  * missing historical payments at the new undiscounted rate. Discounts apply
- * only to the new country's doubled base cost, not the inherited surcharge. */
+ * only to the new country's scaled base cost, not the inherited surcharge. */
 function waveCostOffset(w,id){
  const campaign=getCampaign(w.origin),targetWave=campaign?.byWave.get(id);
  if(!targetWave||targetWave===1)return 0;
  let offset=0;
- for(const wave of campaign.waves.slice(0,targetWave-1)){
+ for(const [i,wave] of campaign.waves.slice(0,targetWave-1).entries()){
   offset=Math.max(offset,...wave.filter(c=>c.id!==w.origin).map(c=>
-    w.cooperationPrices?.[c.id]??offset+2*baseCooperationCost(c)));
+    w.cooperationPrices?.[c.id]??bounded(offset+priceScale(i+1)*baseCooperationCost(c))));
  }
  return offset;
 }
@@ -232,10 +259,12 @@ export function getCooperation(w,state,id){
   const c=byId.get(id);if(!c)return null;
   const index=Number(id);
   const political=getPoliticalDifficulty(c);
-  const threshold=waveThresholdOffset(w,id)+2*political.threshold;
-  const baseCost=baseCooperationCost(c);
-  const cost=w.cooperationPrices?.[id]??waveCostOffset(w,id)+Math.ceil(2*baseCost*(1-solidarityDiscount(state)));
+  const wave=getCountryWave(w,id)||1;
   const joined=w.partners.includes(id),home=w.origin===id;
+  const pace=!home&&!joined&&wave===getWorldStage(w)&&w.cooperationPace?.partners===w.partners.length?w.cooperationPace:null;
+  const threshold=bounded(Math.max(waveThresholdOffset(w,id),pace?.politicalFloor??0)+politicalScale(wave)*political.threshold);
+  const baseCost=baseCooperationCost(c);
+  const cost=w.cooperationPrices?.[id]??bounded(Math.max(waveCostOffset(w,id),pace?.fundingFloor??0)+Math.ceil(priceScale(wave)*baseCost*(1-solidarityDiscount(state))));
   const unlocked=home||joined||isCountryVisible(w,id);
   const confidence=getConfidence(state);
   const confidenceRequired=.85;
@@ -243,16 +272,16 @@ export function getCooperation(w,state,id){
   return {...c,threshold,cost,politicalContext:political.reason,stage:getCountryWave(w,id),unlocked,joined,home,confidence,confidenceRequired,confidenceOk,productionBonus:10+index*3,taxesBonus:5+index*2,communismBonus:5+Math.floor(index/3),available:Boolean(w.origin)&&unlocked&&!home&&!joined&&state.communism>=threshold&&confidenceOk&&purchaseFunds(state)>=cost};
 }
 export function cooperate(w,state,id){
+  if(w.origin&&isCountryVisible(w,id)&&id!==w.origin&&!w.partners.includes(id))ensureWaveCommunismAnchor(w,state);
   const c=getCooperation(w,state,id);if(!w.origin||!c||c.home||c.joined)return {ok:false,reason:"unavailable"};
   if(!c.unlocked)return {ok:false,reason:"stage-locked"};
   if(state.communism<c.threshold)return {ok:false,reason:"locked"};
   if(!c.confidenceOk)return {ok:false,reason:"corruption"};
   if(purchaseFunds(state)<c.cost)return {ok:false,reason:"funds"};
-  const previousStage=getWorldStage(w);
   spendPurchaseFunds(state,c.cost);state.counters.production+=c.productionBonus;state.counters.taxes+=c.taxesBonus;state.communism+=c.communismBonus;
   w.partners.push(id);
   (w.cooperationPrices??={})[id]=c.cost;
-  if(getWorldStage(w)>previousStage)ensureWaveCommunismAnchor(w,state);
+  ensureWaveCommunismAnchor(w,state);
   if(w.bilateral.includes(id)){
     w.bilateral=w.bilateral.filter(x=>x!==id);
     state.bilateralAgreements=w.bilateral.length;

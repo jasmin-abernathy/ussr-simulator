@@ -11,13 +11,13 @@ for(const [name,api] of [['live',live],['legacy',legacy]]){
    const w=api.createWorld(),s=rich();api.chooseCountry(w,origin.id);
    let previousPeak=0;
    let previousCostPeak=0;
-   for(const wave of api.getCampaignWaves(w)){
+   for(const [i,wave] of api.getCampaignWaves(w).entries()){
     const others=wave.filter(c=>c.id!==origin.id);
     const offers=others.map(c=>api.getCooperation(w,s,c.id));
     for(const offer of offers){
      const base=api.getPoliticalDifficulty(offer).threshold;
-     assert.equal(offer.threshold,previousPeak+(name==='live'?2:1)*base,offer.name);
-     if(offer.id!==api.USA_COUNTRY_ID)assert.equal(offer.cost,(name==='live'?previousCostPeak:0)+(name==='live'?2:1)*Math.round((1500+base*6.5)/50)*50,offer.name);
+     assert.equal(offer.threshold,previousPeak+(name==='live'?2*(i+1):1)*base,offer.name);
+     if(offer.id!==api.USA_COUNTRY_ID)assert.equal(offer.cost,(name==='live'?previousCostPeak:0)+(name==='live'?2*(i+1)**2:1)*Math.round((1500+base*6.5)/50)*50,offer.name);
      assert.ok(offer.threshold>previousPeak,offer.name);
     }
     previousPeak=Math.max(...offers.map(o=>o.threshold));
@@ -35,6 +35,10 @@ for(const [name,api] of [['live',live],['legacy',legacy]]){
    const last=sorted.pop();
    w.partners.push(...sorted.map(c=>c.id));
    s.communism=last.threshold;
+   if(name==='live'){
+    api.ensureWaveCommunismAnchor(w,s);
+    s.communism=api.getCooperation(w,s,last.id).threshold;
+   }
    assert.equal(api.cooperate(w,s,last.id).ok,true);
    const nextOffers=waves[i+1].filter(c=>c.id!==api.USA_COUNTRY_ID).map(c=>api.getCooperation(w,s,c.id));
    assert.ok(nextOffers.every(o=>o.unlocked&&!o.available));
@@ -52,10 +56,14 @@ for(const [name,api] of [['live',live],['legacy',legacy]]){
   const expected=api.getCooperation(w,s,next[0].id).threshold;
   const last=sorted.pop();
   w.partners.push(...sorted.map(c=>c.id));
+  if(name==='live'){
+   api.ensureWaveCommunismAnchor(w,s);
+   s.communism=api.getCooperation(w,s,last.id).threshold;
+  }
   assert.equal(api.cooperate(w,s,last.id).ok,true);
   const restored=api.hydrateWorld(JSON.parse(JSON.stringify(w)));
   assert.deepEqual(restored.partners,w.partners);
-  assert.equal(api.getCooperation(restored,s,next[0].id).threshold,name==='live'?Math.max(sorted[0].threshold,s.communism)+2*api.getPoliticalDifficulty(next[0]).threshold:expected);
+  assert.equal(api.getCooperation(restored,s,next[0].id).threshold,name==='live'?Math.max(sorted[0].threshold,restored.cooperationPace.politicalFloor)+4*api.getPoliticalDifficulty(next[0]).threshold:expected);
   assert.ok(api.getCooperation(restored,s,next[0].id).threshold>sorted[0].threshold);
  });
 }

@@ -21,9 +21,9 @@ test('next wave adds the highest actual paid price, including after reload and s
   assert.ok(paid>w.cooperationPrices[w.partners.at(-1)]);
   const next=waves[waves.indexOf(wave)+1][0];
   const saved=hydrateWorld(JSON.parse(JSON.stringify(w)));
-  assert.equal(getCooperation(saved,s,next.id).cost,paid+Math.ceil(2*base(next)*(1-Math.min(.40,s.internationalAidLevel*.05))));
+  assert.equal(getCooperation(saved,s,next.id).cost,paid+Math.ceil(2*(waves.indexOf(wave)+2)**2*base(next)*(1-Math.min(.40,s.internationalAidLevel*.05))));
   s.internationalAidLevel++;
-  assert.equal(getCooperation(w,s,next.id).cost,paid+Math.ceil(2*base(next)*(1-s.internationalAidLevel*.05)));
+  assert.equal(getCooperation(w,s,next.id).cost,paid+Math.ceil(2*(waves.indexOf(wave)+2)**2*base(next)*(1-s.internationalAidLevel*.05)));
   assert.ok(getCooperation(w,s,next.id).cost>paid);
  }
 });
@@ -33,7 +33,7 @@ test('old saves reconstruct cumulative offsets without changing existing ownersh
  delete w.cooperationPrices;
  const restored=hydrateWorld(w);
  assert.deepEqual(restored.partners,w.partners);
- assert.equal(getCooperation(restored,s,second[0].id).cost,2*Math.max(...first.filter(c=>c.id!==w.origin).map(base))+2*base(second[0]));
+ assert.equal(getCooperation(restored,s,second[0].id).cost,2*Math.max(...first.filter(c=>c.id!==w.origin).map(base))+8*base(second[0]));
 });
 test('corruption caps confidence even with huge stored communism, and audit recovery restores it',()=>{
  const {s,w}=start();s.corruption=650;

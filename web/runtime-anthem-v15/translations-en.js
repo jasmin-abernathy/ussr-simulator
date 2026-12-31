@@ -266,7 +266,7 @@ export const EN = Object.freeze({
   "Europe et Asie": "Europe and Asia",
   "Asie": "Asia",
   "Océanie": "Oceania",
-  "Les vagues se débloquent selon la proximité du pays de départ ; les pays accessibles sont classés du moins cher au plus cher pour la coopération. Il faut aussi atteindre le seuil de communisme et maintenir 85 % de confiance minimum.": "Waves unlock according to proximity to your starting country; available countries are sorted by cooperation cost, lowest first. You must also reach the communism threshold and maintain at least 85% trust.",
+  "Les vagues suivent la proximité du pays de départ. Après cinq partenaires, chaque coopération fixe un nouveau palier de communisme et d’investissement, selon la vague et ton économie. Les pays sont classés par coût croissant et exigent 85 % de confiance minimum.": "Waves follow proximity to your starting country. After five partners, each cooperation sets a new communism and investment milestone based on the wave and your economy. Countries are sorted by increasing cost and require at least 85% trust.",
   "Confiance : 100 % · minimum 85 % pour coopérer": "Trust: 100% · at least 85% required for cooperation",
   "Afficher d’autres pays": "Show more countries",
   "Plan et progression": "Plan and progress",
