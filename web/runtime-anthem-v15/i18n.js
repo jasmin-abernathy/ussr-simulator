@@ -1,4 +1,4 @@
-import { EN } from './translations-en.js?v=2026-12-29-economy-balance-2';
+import { EN } from './translations-en.js?v=2026-12-31-cooperation-pace-1';
 const EXTRA = {
   "À toi de": "It's your turn to",
   "faire tourner": "make",

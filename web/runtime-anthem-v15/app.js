@@ -1,5 +1,5 @@
-const APP_VERSION='2026-12-29-economy-balance-2';
-import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-29-economy-balance-2';
+const APP_VERSION='2026-12-31-cooperation-pace-1';
+import { language, t, initializeLanguage, bindLanguageControls, localizeTree } from './i18n.js?v=2026-12-31-cooperation-pace-1';
 import { ACTIVITIES, RULES } from './game-data.js?v=2026-12-27-world-balance-1';
 import {
   createState, hydrateState, getStats, getActivity, quotePurchase,
@@ -7,7 +7,7 @@ import {
   reduceInflation, exportState, getGoals, activityBusinessRate, setTaxPolicy, setCustomTaxRate, TAX_POLICIES, TAX_POLICY_LABELS, getBusinessEconomyForPolicy,
   advanceDiplomacy, getDiplomaticCrises, resolveDiplomaticCrisis, purchaseFunds,
 } from './engine.js?v=2026-12-29-economy-balance-2';
-import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-29-economy-balance-2';
+import { COUNTRIES, MILESTONES, createWorld, hydrateWorld, ensureWaveCommunismAnchor, chooseCountry, getCooperation, getConfidence, cooperate, rankCountriesByCooperationCost, getWorldStats, getCitizenCount, celebrate, rewardAnthem, getAnthemReward, START_COUNTRIES, USA_COUNTRY_ID, getVisibleCountries, getWorldStage, getCampaignWaves, getUSImportOffer, buyUSImports, convertUSImports, getBureaucracyOffer, buyBureaucracy, getBilateralOffer, buyBilateralAgreement, convertBilateralAgreement } from './world.js?v=2026-12-31-cooperation-pace-1';
 import { checkUpdateNotice } from './update-notice.js?v=2026-12-29-native-updates-1';
 import { getNativeUpdater, runNativeUpdate } from './native-updater.js?v=2026-12-29-native-updates-1';
 import { ANTHEM_END_SECONDS, anthemClipFinished } from './anthem-clip.js?v=2026-11-28-anthem-hidden-penalty-1';
@@ -1649,7 +1649,7 @@ function renderWorld(){
     more.hidden=!showLimited||remaining===0;
     more.textContent=t(`Afficher ${Math.min(30,remaining)} pays supplémentaires · ${remaining} restants`);
   }
-  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,world.waveCommunismAnchors,state.communism,Math.floor(purchaseFunds(state)),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
+  const signature=JSON.stringify([world.origin,world.partners,world.bilateral,world.waveCommunismAnchors,world.cooperationPace,state.communism,Math.floor(purchaseFunds(state)),Math.floor(state.corruption*100),state.internationalAidLevel,worldFilter,worldOwnershipFilter,'origin-first-cost-v3',stats.stage,worldDisplayLimit,canWrite]);
   if(target.dataset.signature===signature)return;
   target.dataset.signature=signature;
   const frag=document.createDocumentFragment();
